@@ -249,8 +249,8 @@ namespace FlexKit
 	NodeHandle	GetSceneNode(GameObject& go);
 	double4x4	GetWT(GameObject& go);
 
-	void		SetLocalPosition(GameObject& go, const float3 pos);
-	void		SetWorldPosition(GameObject& go, const float3 pos);
+	void		SetLocalPosition(GameObject& go, const double3 pos);
+	void		SetWorldPosition(GameObject& go, const double3 pos);
 	void		SetScale(GameObject& go, float3 scale);
 
 	void		SetWT(GameObject& go, const double4x4 newMatrix);

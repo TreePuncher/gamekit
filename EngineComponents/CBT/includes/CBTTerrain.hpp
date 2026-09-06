@@ -1,14 +1,12 @@
+#pragma once
 #include "CBT.hpp"
-#include "MathUtilities.hpp"
-#include "FrameGraph.hpp"
-
 #include <filesystem>
 
 namespace FlexKit
 {
 	struct CBTTerain
 	{
-		CBTTerain(iAllocator& persistent, IRenderSystem& renderSystem);
+		CBTTerain(iAllocator& persistent);
 
 		static constexpr PSOHandle AdaptiveTerrainUpdateArgs	= PSOHandle(GetTypeGUID(AdaptiveTerrainUpdateArgs));
 		static constexpr PSOHandle AdaptiveTerrainUpdate		= PSOHandle(GetTypeGUID(AdaptiveTerrainUpdate));
@@ -18,27 +16,24 @@ namespace FlexKit
 
 		static void RegisterAdaptiveUpdateCBT(IRenderSystem& renderSystem);
 
-		void LoadHeightMapFromPath(IRenderSystem& renderSystem, std::filesystem::path heightMapPath, iAllocator& allocator);
+		void LoadHeightMapFromPath(IRenderSystem& renderSystem, const std::filesystem::path& heightMapPath, iAllocator& allocator);
 		void SetHeightMap(ResourceHandle handle);
 
-		void AdaptiveLODUpdate(CameraHandle camera, ReserveConstantBufferFunction& cbAllocator, FrameGraph& frameGraph, double dT);
-		void Render(CameraHandle camera, UpdateTask* update, ResourceHandle renderTarget, ResourceHandle depthTarget, UpdateDispatcher& dispatcher, double dT, FrameGraph& frameGraph);
+		void AdaptiveLODUpdate(CameraHandle camera, FrameGraph& frameGraph, double dT);
+		void Render(CameraHandle camera, struct UpdateTask* update, ResourceHandle renderTarget, ResourceHandle depthTarget, struct UpdateDispatcher& dispatcher, double dT, FrameGraph& frameGraph);
 		void Upload(FrameGraph& frameGraph);
 
 		CBTBuffer				cbt;
 		ResourceHandle			heightMap = InvalidHandle;
 		DescriptorRange			textureDesc;
 		bool					wireframe = false;
-
-		inline static IndirectLayout	indirectDispatchLayout;
-		inline static IndirectLayout	indirectDrawLayout;
 	};
 }
 
 
 /**********************************************************************
 
-Copyright (c) 2024 Robert May
+Copyright (c) 2024-26 Robert May
 
 Permission is hereby granted, free of charge, to any person obtaining a
 copy of this software and associated documentation files (the "Software"),

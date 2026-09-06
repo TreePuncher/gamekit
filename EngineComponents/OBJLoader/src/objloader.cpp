@@ -50,7 +50,7 @@ FlexKit::TriMeshHandle LoadObj(std::filesystem::path p)
 	Vector<float3>		normals{ SystemAllocator };
 	Vector<float2>		uvs{ SystemAllocator };
 
-	auto meshHandle = CreateMesh(123456789);
+	auto meshHandle = CreateMesh(rand());
 	auto& mesh = *GetMeshResource(meshHandle);
 	TriMesh::LOD_Runtime lod0;
 	lod0.bufferSet = &IRenderSystem::GetInstance().CreateVertexBufferSet();

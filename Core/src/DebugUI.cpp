@@ -380,7 +380,7 @@ namespace FlexKit
 					ctx.SetScissorAndViewports({ renderTarget });
 					ctx.SetRenderTargets({ renderTarget }, false);
 					ctx.SetInputPrimitive(INPUTPRIMITIVETRIANGLELIST);
-					ctx.SetGraphicsConstantValue(0, 2, &pass.WH);
+					ctx.SetGraphicsConstantValue(2, &pass.WH);
 				};
 
 				SetupState();

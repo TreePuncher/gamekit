@@ -7,8 +7,10 @@
 
 
 namespace FlexKit
-{
-	class IRenderSystem;
+{	/************************************************************************************************/
+	
+    
+    class IRenderSystem;
 
 	uint64_t FindMSB(uint64_t) noexcept;
 	uint64_t FindLSB(uint64_t) noexcept;
@@ -29,9 +31,12 @@ namespace FlexKit
 
 	struct CBTBufferDescription
 	{
-		uint32_t cbtTreeCount	= 1;
 		uint32_t maxDepth		= 4;
 	};
+
+
+
+	/************************************************************************************************/
 
 
 	constexpr PSOHandle SumReductionCBT		= PSOHandle(GetTypeGUID(UpdateCBTTree));
@@ -39,8 +44,12 @@ namespace FlexKit
 
 	struct CBTBuffer
 	{
-		CBTBuffer(IRenderSystem& IN_renderSystem, iAllocator& persistent);
+		CBTBuffer(iAllocator& persistent);
 		~CBTBuffer();
+
+		CBTBuffer(CBTBuffer&& rhs) noexcept;
+		CBTBuffer& operator =(CBTBuffer&& rhs) noexcept;
+
 
 		void Initialize(const CBTBufferDescription & = {});
 		void SumReduction_GPU(class FrameGraph&);
@@ -49,19 +58,19 @@ namespace FlexKit
 
 		void ReloadShaders();
 
-		ResourceHandle	GetBuffer()		const { return buffer; }
-		uint32_t		GetMaxDepth()	const { return maxDepth; }
+		ResourceHandle	GetBuffer()		const noexcept;
+		uint32_t		GetMaxDepth()	const noexcept;
 
 		struct PipelineStates
 		{
-			void Initialize(IRenderSystem& renderSystem);
-			void QueueReload(IRenderSystem& renderSystem);
+			void Initialize();
+			void QueueReload();
 
-			static void _InitializeStates(PipelineStates& states, IRenderSystem& renderSystem);
+			static void _InitializeStates(PipelineStates& states);
 
-			using TY_helper = decltype(FlexKit::MakeDoOnce(&_InitializeStates));
+			using TY_helper = decltype(MakeDoOnce(&_InitializeStates));
 
-			TY_helper init = FlexKit::MakeDoOnce(&_InitializeStates);
+			TY_helper init = MakeDoOnce(&_InitializeStates);
 			
 			PSOHandle sumReduce;
 		};
@@ -94,17 +103,20 @@ namespace FlexKit
 	private:
 		uint32_t			maxDepth	= 0;
 		uint32_t			bufferSize	= 0;
+		DescriptorRange		descriptor;
 		ResourceHandle		buffer		= InvalidHandle;
-		IRenderSystem&		renderSystem;
 		Vector<uint64_t>	bitField;
 	};
+
+
+	/************************************************************************************************/
 
 
 	struct CBTMemoryManager
 	{
 	public:
-		CBTMemoryManager(IRenderSystem& IN_renderSystem, iAllocator& IN_persistent) :
-			cbt{ IN_renderSystem, IN_persistent } {}
+		CBTMemoryManager(iAllocator& IN_persistent) :
+			cbt{ IN_persistent } {}
 
 
 		void Update(class FrameGraph&);

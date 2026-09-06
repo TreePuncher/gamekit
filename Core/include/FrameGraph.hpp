@@ -858,43 +858,6 @@ namespace FlexKit
 				return { res->access, res->layout };
 		}
 
-#if USING(ENABLEDX12)
-#if 0
-		D3D12_STREAM_OUTPUT_BUFFER_VIEW WriteStreamOut(FrameResourceHandle handle, Context* ctx, size_t inputStride) const
-		{
-			auto& localResourceObj  = _FindSubNodeResource(handle);
-			auto& resource          = globalResources.objects[localResourceObj.resource];
-
-			DebugBreak();
-			/*
-			if (localResourceObj.currentState != DASSTREAMOUT)
-				ctx->AddStreamOutBarrier(resource.SOBuffer, localResourceObj.currentState, DASSTREAMOUT);
-
-			localResourceObj.currentState = DASSTREAMOUT;
-			*/
-			/*
-			typedef struct D3D12_STREAM_OUTPUT_BUFFER_VIEW
-			{
-			D3D12_GPU_VIRTUAL_ADDRESS BufferLocation;
-			UINT64 SizeInBytes;
-			D3D12_GPU_VIRTUAL_ADDRESS BufferFilledSizeLocation;
-			} 	D3D12_STREAM_OUTPUT_BUFFER_VIEW;
-			*/
-
-			auto SOHandle = resource.SOBuffer;
-
-			D3D12_STREAM_OUTPUT_BUFFER_VIEW view =
-			{
-				renderSystem().GetDeviceResource(SOHandle)->GetGPUVirtualAddress(),
-				renderSystem().GetStreamOutBufferSize(SOHandle),
-				renderSystem().GetSOCounterResource(SOHandle)->GetGPUVirtualAddress(),
-			};
-
-			return view;
-		}
-#endif
-#endif
-
 		IRenderSystem& renderSystem() const { return *globalResources.renderSystem; }
 
 

@@ -94,7 +94,7 @@ namespace FlexKit
 	
 	typedef Vector<BrushEntry> BrushDrawList;
 
-	size_t CreateSortingID(bool Posed, bool Textured, size_t Depth);
+	uint64_t CreateSortingID(bool Posed, bool Textured, uint64_t Depth);
 
 	void SortDrawList				(std::span<BrushEntry>, struct Camera* C);
 	void SortDrawListTransparent	(std::span<BrushEntry>, struct Camera* C);

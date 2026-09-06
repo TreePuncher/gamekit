@@ -17,32 +17,32 @@ add_library(dxBackend
 )
 
 target_sources(
-    dxBackend PUBLIC
-    FILE_SET dxbackend_headers
-    TYPE HEADERS
-    FILES
-    "include/dxBackend.hpp"
-    "include/Win32Graphics.hpp"
-
-    "src/DDSUtilities.hpp"
-	"src/dxPipelineBuilder.hpp"
-    "src/dxContext.hpp"
-    "src/dxDescriptorSet.hpp"
-    "src/dxIndirectLayout.hpp"
-    "src/dxFrameBufferedObjects.hpp"
-    "src/dxRenderSystem.hpp"
-    "src/dxUpload.hpp"
-    "src/dxVertexBufferSet.hpp"
-    "src/dxPipelineState.hpp"
+    dxBackend
+    PUBLIC
+        FILE_SET dxbackend_headers
+        TYPE HEADERS
+        BASE_DIRS "include"
+        FILES
+        "include/dxBackend.hpp"
+        "include/Win32Graphics.hpp"
+    PRIVATE
+        FILE_SET privatedxbackend_headers
+        TYPE HEADERS
+        BASE_DIRS "src/"
+        FILES
+        "src/DDSUtilities.hpp"
+	    "src/dxPipelineBuilder.hpp"
+        "src/dxContext.hpp"
+        "src/dxDescriptorSet.hpp"
+        "src/dxIndirectLayout.hpp"
+        "src/dxFrameBufferedObjects.hpp"
+        "src/dxRenderSystem.hpp"
+        "src/dxUpload.hpp"
+        "src/dxVertexBufferSet.hpp"
+        "src/dxPipelineState.hpp"
 )
 
 target_link_libraries(dxBackend PRIVATE flex BackendShared shaderpreprocessor)
-
-target_include_directories(dxBackend
-    PUBLIC
-    "include"
-    "include"
-    )
 
 install(TARGETS dxBackend DESTINATION lib)
 
@@ -52,12 +52,13 @@ SET_PROPERTY(TARGET WINPIX PROPERTY IMPORTED_IMPLIB     ${WINPIX_LOCATION}/WinPi
 SET_PROPERTY(TARGET WINPIX PROPERTY IMPORTED_LOCATION   ${WINPIX_LOCATION}/WinPixEventRuntime.dll)
 
 target_include_directories(dxBackend PUBLIC ${FLEX_ROOT}/ThirdParty/pix/Include/WinPixEventRuntime)    
+target_link_libraries(dxBackend PUBLIC WINPIX)
 
 
 add_library(dxHeaders INTERFACE)
 target_include_directories(dxHeaders INTERFACE "src")
 
-#add_custom_command(TARGET dxBackend POST_BUILD
-#    COMMAND ${CMAKE_COMMAND} -E copy ${FLEX_ROOT}/ThirdParty/Pix/bin/x64/WinPixEventRuntime.dll ${CMAKE_CURRENT_BINARY_DIR}
-#    COMMAND_EXPAND_LISTS)
-#
+add_custom_command(TARGET dxBackend POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy ${FLEX_ROOT}/ThirdParty/Pix/bin/x64/WinPixEventRuntime.dll ${CMAKE_CURRENT_BINARY_DIR}
+    COMMAND_EXPAND_LISTS)
+

@@ -1143,7 +1143,7 @@ namespace FlexKit
 	/************************************************************************************************/
 
 
-	void SetWorldPosition(GameObject& go, const float3 pos)
+	void SetWorldPosition(GameObject& go, const double3 pos)
 	{
 		return Apply(go,
 			[&](SceneNodeView& view)
@@ -1154,7 +1154,7 @@ namespace FlexKit
 	/************************************************************************************************/
 
 
-	void SetLocalPosition(GameObject& go, const float3 pos)
+	void SetLocalPosition(GameObject& go, const double3 pos)
 	{
 		return Apply(go,
 			[&](SceneNodeView& view)

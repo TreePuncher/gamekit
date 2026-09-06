@@ -1,0 +1,267 @@
+#include "HalfEdgeMesh.hpp"
+#include <ModifiableShape.hpp>
+#include <MeshUtilities.hpp>
+#include <print>
+
+#include "RenderSystemInterface.hpp"
+
+namespace FlexKit
+{	/************************************************************************************************/
+
+
+	ModifiableShape LoadObjIntoShape(const std::filesystem::path& p)
+	{
+		using namespace FlexKit;
+
+		ModifiableShape shape;
+
+		Vector<char> buffer{ SystemAllocator };
+		buffer.resize(std::filesystem::file_size(p));
+
+		bool Loaded = LoadFileIntoBuffer(p.string().c_str(), (std::byte*)buffer.data(), buffer.size());// TODO: Make Thread Safe
+		if (!Loaded)
+		{
+			printf("Failed To Load Obj\n");
+			return {};
+		}
+
+
+		MeshUtilityFunctions::OBJ_Tools::LoaderState	S;
+		MeshUtilityFunctions::TokenList					tokenList{ SystemAllocator };
+
+		char	current_line[512];
+		uint32_t pos = 0;
+		uint32_t line_pos = 0;
+		auto size = buffer.size();
+		while (pos < size)
+		{
+			if (buffer[pos] != '\n')
+			{
+				current_line[line_pos++] = buffer[pos];
+			}
+			else
+			{
+				size_t LineLength = line_pos;
+				current_line[LineLength] = '\0';
+				CStrToToken(MeshUtilityFunctions::ScrubLine(current_line, LineLength), LineLength, tokenList, S);
+				line_pos = 0;
+			}
+			pos++;
+		}
+
+
+		for (const MeshToken& token : tokenList)
+		{
+			std::visit(
+				Overloaded{
+				[&](const PointToken& point)
+				{
+					shape.AddVertex(point.xyz);
+				},
+				[&](const FaceToken& f)
+				{
+					shape.AddPolygon(f.vertexIds.data(), f.vertexIds.data() + f.vertexIds.size());
+				},
+				[](auto&&) {} },
+				token);
+		}
+
+		return shape;
+	}
+
+
+	/************************************************************************************************/
+
+
+    HalfEdgeMesh LoadHalfEdgeMesh(const std::filesystem::path& path, iAllocator& allocator)
+    {
+		ModifiableShape shape = LoadObjIntoShape(path);
+	    
+	    HalfEdgeMesh		out{ allocator };
+		Vector<HEEdge>		halfEdges{ allocator };
+		Vector<uint>		faceLookupBuffer{ allocator };
+
+		halfEdges.reserve(shape.wEdges.size());
+		for (const auto&& [idx, edge] : std::views::enumerate(shape.wEdges))
+		{
+			const bool isOnEdge = !shape.IsInternalVertex(edge.vertices[0]);
+
+			auto CalculateTwinValue = [&]() -> uint32_t
+				{
+					return	(edge.twin & (0xffffffff >> 2)) |
+						(shape.GetVertexValence(edge.vertices[0]) == 2 ? (1 << 31) : 0) |
+						(isOnEdge ? (1 << 30) : 0);
+				};
+
+			HEEdge hEdge
+			{
+				.twin = CalculateTwinValue(),
+				.next = edge.next,
+				.prev = edge.prev,
+				.vert = edge.vertices[0],
+			};
+
+			halfEdges.push_back(hEdge);
+		}
+
+		uint32_t edgeCount = 0;
+		uint32_t vertexCount = 0;
+		Vector<HE_Face> faces{ allocator };
+		faces.reserve(shape.wFaces.size());
+
+		for (const auto&& [idx, face] : enumerate(shape.wFaces))
+		{
+			auto faceEdgeCount = (uint16_t)face.GetEdgeCount(shape);
+			faces.emplace_back(face.edgeStart, vertexCount, faceEdgeCount, (uint16_t)0);
+			edgeCount += faceEdgeCount;
+			vertexCount += 1 + 2 * faceEdgeCount;
+
+			for (int i = 0; i < faceEdgeCount; i++)
+				faceLookupBuffer.emplace_back((uint32_t)idx);
+		}
+
+		std::print("Half edge count: {}\n", edgeCount);
+		std::print("L0 Half edge count: {}\n", edgeCount * 4);
+		std::print("L1 Half edge count: {}\n", edgeCount * 16);
+		std::print("L2 Half edge count: {}\n", edgeCount * 64);
+		std::print("Vertex count: {}\n", vertexCount);
+
+		Vector<HalfEdgeVertex> meshPoints{ allocator };
+		meshPoints.resize(shape.wVertices.size());
+		for (const auto&& [idx, point] : std::views::enumerate(shape.wVertices))
+		{
+			HalfEdgeVertex v;
+			v.rgba = 0xff00ff00;
+			v.UV = float2(0.0f, 0.0f);
+			memcpy(&v.xyz, &point, sizeof(HalfEdgeVertex));
+			meshPoints[idx] = v;
+		}
+
+
+		Vector<Bisector>			bisectors{ allocator };
+		Vector<BisectorNeighbors>	neighbors{ allocator };
+		Vector<uint>				indexBuffer{ allocator };
+		uint32_t counter = 0;
+
+		const uint32_t depth0	= Min(FindMSB(shape.wEdges.size()) + 1, 63);
+		const uint32_t depthMax = Min(depth0 + 8, 63);
+
+		for (const auto&& [idx, f] : std::views::enumerate(shape.wFaces))
+		{
+			const float3 facePoint = shape.GetFaceCenterPoint(idx);
+
+			HalfEdgeVertex vertex{
+				.xyz	= { facePoint.x, facePoint.y, facePoint.z },
+				.rgba	=  0,
+                .UV		= { 0, 0 },
+			};
+
+            const uint32_t fvertexID = (uint32_t)meshPoints.push_back(vertex);
+
+			FaceIterator fItr{ &shape, f.edgeStart };
+			
+		    while (!fItr.end())
+			{
+				constexpr uint amplifier = 4;
+
+				const uint64_t bisectorID = counter++;
+				const uint64_t heapID = (((1 << depth0) + bisectorID)) * amplifier;
+
+				uint d = (log2(heapID) + (depthMax - depth0)) - depthMax;
+				uint64_t end = (heapID >> d);
+				uint64_t halfEdgeID = end - (1 << depth0);
+
+				for (uint32_t i = 0; i < amplifier; i++)
+				{
+					bisectors.push_back(
+					    Bisector{
+							.heapID = heapID + i,
+						});
+
+					neighbors.push_back(
+					    BisectorNeighbors{
+							.neighbor = { fItr->twin, fItr->next, fItr->prev }
+					    });
+				}
+
+				indexBuffer.push_back(fItr->vertices[0]);
+				indexBuffer.push_back(fItr->vertices[1]);
+				indexBuffer.push_back(fvertexID);
+				fItr++;
+			}
+		}
+
+		constexpr size_t size = sizeof(Bisector) * uint32_t(2 << 12);
+		auto& renderSystem = IRenderSystem::GetInstance();
+		out.cbtBuffer.Initialize({ .maxDepth = 24 });
+
+		const size_t edgeByteSize = sizeof(HEEdge) * shape.wEdges.size();
+		const size_t vertexBufferByteSize	= sizeof(HalfEdgeVertex) * meshPoints.size();
+		out.bisectorBuffer	= renderSystem.CreateGPUResource(GPUResourceDesc::UAVResource(sizeof(Bisector) * uint32_t(2 << 22)));
+		out.heBuffer		= renderSystem.CreateGPUResource(GPUResourceDesc::StructuredResource(edgeByteSize));
+		out.vertexBuffer	= renderSystem.CreateGPUResource(GPUResourceDesc::StructuredResource(vertexBufferByteSize));
+		out.indexBuffer		= renderSystem.CreateGPUResource(GPUResourceDesc::StructuredResource(indexBuffer.ByteSize()));
+		out.neighborBuffer	= renderSystem.CreateGPUResource(GPUResourceDesc::StructuredResource(neighbors.ByteSize()));
+		out.depth0			= depth0;
+		out.depthMax		= depthMax;
+
+		auto uploadCtx = renderSystem.GetImmediateCopyQueue();
+		auto& ctx			= renderSystem.GetCopyContext(uploadCtx);
+		auto bisectorUpload = ctx.Reserve(sizeof(Bisector) * bisectors.size());
+		auto heUpload		= ctx.Reserve(edgeByteSize);
+		auto vbUpload		= ctx.Reserve(vertexBufferByteSize);
+		auto indexUpload	= ctx.Reserve(indexBuffer.ByteSize());
+		auto neighborUpload	= ctx.Reserve(neighbors.ByteSize());
+
+		memcpy(bisectorUpload.buffer, bisectors.data(), bisectors.ByteSize());
+		memcpy(heUpload.buffer, halfEdges.data(), halfEdges.ByteSize());
+		memcpy(vbUpload.buffer, meshPoints.data(), meshPoints.ByteSize());
+		memcpy(indexUpload.buffer, indexBuffer.data(), indexBuffer.ByteSize());
+		memcpy(neighborUpload.buffer, neighbors.data(), neighbors.ByteSize());
+
+		ctx.CopyBuffer(out.bisectorBuffer, 0, bisectorUpload);
+		ctx.CopyBuffer(out.heBuffer, 0, heUpload);
+		ctx.CopyBuffer(out.vertexBuffer, 0, vbUpload);
+		ctx.CopyBuffer(out.indexBuffer, 0, indexUpload);
+		ctx.CopyBuffer(out.neighborBuffer, 0, neighborUpload);
+
+		for (size_t i = 0; i < bisectors.size(); i++)
+		    out.cbtBuffer.SetBit(i, true);
+
+		out.cbtBuffer.SumReduction();
+		out.biSectorCount = bisectors.size();
+
+        return out;
+    }
+    
+
+	/************************************************************************************************/
+
+
+    HalfEdgeMesh::HalfEdgeMesh(iAllocator& allocator) : 
+        cbtBuffer(allocator)
+	{
+	    
+	}
+
+
+	/************************************************************************************************/
+
+
+    HalfEdgeMesh::HalfEdgeMesh(HalfEdgeMesh&& rhs) noexcept : 
+        cbtBuffer   { std::move(rhs.cbtBuffer) },
+        heBuffer    { std::exchange(rhs.heBuffer, InvalidHandle) } {}
+
+
+	/************************************************************************************************/
+
+
+    HalfEdgeMesh& HalfEdgeMesh::operator = (HalfEdgeMesh&& rhs) noexcept
+    {
+        cbtBuffer   = std::move(rhs.cbtBuffer);
+        heBuffer    = std::exchange(rhs.heBuffer, InvalidHandle);
+        return *this;
+    }
+
+
+}	/************************************************************************************************/

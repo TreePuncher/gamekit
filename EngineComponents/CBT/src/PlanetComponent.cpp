@@ -1,5 +1,7 @@
 #include "PlanetComponent.hpp"
-#include "WorldRender.hpp"
+#include <FrameGraph.hpp>
+#include <RenderSystemInterface.hpp>
+#include <Transforms.hpp>
 #include <bit>
 
 
@@ -42,7 +44,7 @@ namespace FlexKit
 			});
 
 
-		return builder.Build(renderSystem);
+		return builder.Build(renderSystem, tempAllocator);
 	}
 
 
@@ -54,7 +56,7 @@ namespace FlexKit
 		PipelineBuilder builder{ renderSystem, tempAllocator };
 		builder.AddComputeShader("ComputeSumReductionCBT", R"(assets\shaders\CBT\ConcurrentBinaryTree.hlsl)");
 
-		return builder.Build(renderSystem);
+		return builder.Build(renderSystem, tempAllocator);
 	}
 
 
@@ -85,6 +87,7 @@ namespace FlexKit
 		return;
 		auto& planets = PlanetComponent::GetComponent();
 
+		/*
 		if (planets.size())
 		{
 			inputs.frameGraph.AddNode<PlanetPass>(
@@ -102,6 +105,7 @@ namespace FlexKit
 					ctx.EndEvent_DEBUG();
 				});
 		}
+        */
 	}
 
 
@@ -110,6 +114,7 @@ namespace FlexKit
 
 	void PlanetTestPass(ExtraForwardPassInputs& inputs)
 	{
+#if 0
 		auto& planets = PlanetComponent::GetComponent();
 
 		if (planets.size())
@@ -258,6 +263,7 @@ namespace FlexKit
 					ctx.EndEvent_DEBUG();
 				});
 		}
+#endif
 	}
 
 

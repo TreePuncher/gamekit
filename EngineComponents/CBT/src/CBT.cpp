@@ -12,7 +12,7 @@ namespace FlexKit
 	uint64_t FindMSB(uint64_t n) noexcept
 	{
 #ifdef WIN32
-		if(std::is_constant_evaluated())
+		if (std::is_constant_evaluated())
 		{
 			return std::bit_ceil(n);
 		}
@@ -34,7 +34,7 @@ namespace FlexKit
 	uint64_t FindLSB(uint64_t n) noexcept
 	{
 #ifdef WIN32
-		if(std::is_constant_evaluated())
+		if (std::is_constant_evaluated())
 		{
 			return std::bit_floor(n);
 		}
@@ -71,11 +71,10 @@ namespace FlexKit
 	/************************************************************************************************/
 
 
-	CBTBuffer::CBTBuffer(IRenderSystem& IN_renderSystem, iAllocator& IN_persistent) :
-		renderSystem	{ IN_renderSystem	},
-		bitField		{ IN_persistent		}
+	CBTBuffer::CBTBuffer(iAllocator& IN_persistent) :
+		bitField{ IN_persistent }
 	{
-		states.Initialize(renderSystem);
+		states.Initialize();
 	}
 
 
@@ -84,9 +83,32 @@ namespace FlexKit
 
 	CBTBuffer::~CBTBuffer()
 	{
-		renderSystem.ReleaseResource(buffer);
+		IRenderSystem::GetInstance().ReleaseResource(buffer);
 	}
 
+
+	/************************************************************************************************/
+
+
+	CBTBuffer::CBTBuffer(CBTBuffer&& rhs) noexcept :
+		maxDepth{ std::exchange(rhs.maxDepth, 0) },
+		bufferSize{ std::exchange(rhs.bufferSize, 0) },
+		buffer{ std::exchange(rhs.buffer, InvalidHandle) },
+		bitField{ std::move(rhs.bitField) } {}
+
+
+	/************************************************************************************************/
+
+
+	CBTBuffer& CBTBuffer::operator =(CBTBuffer&& rhs) noexcept
+	{
+		maxDepth	= std::exchange(rhs.maxDepth, 0);
+		bufferSize	= std::exchange(rhs.bufferSize, 0);
+		buffer		= std::exchange(rhs.buffer, InvalidHandle);
+        bitField	= std::move(rhs.bitField);
+
+		return *this;
+	}
 
 	/************************************************************************************************/
 
@@ -318,14 +340,16 @@ namespace FlexKit
 	/************************************************************************************************/
 
 
-	void CBTBuffer::PipelineStates::_InitializeStates(PipelineStates& states, IRenderSystem& renderSystem)
+	void CBTBuffer::PipelineStates::_InitializeStates(PipelineStates& states)
 	{
+		auto& renderSystem = IRenderSystem::GetInstance();
+
 		renderSystem.RegisterPSOLoader(
 			SumReductionCBT, [](IRenderSystem& renderSystem, iAllocator& allocator) -> LoadPipelineStateRes
 			{
 				return PipelineBuilder{ renderSystem, allocator }.
-						AddComputeShader("SumReduction", "assets\\shaders\\cbt\\CBT_SumReduction.hlsl", { .hlsl2021 = true }).
-						Build(renderSystem);
+						AddComputeShader("SumReduction", "assets\\shaders\\cbt\\CBT_SumReduction.hlsl", { .hlsl2021 = true, .enableDebug = true }).
+						Build(renderSystem, allocator);
 			});
 
 
@@ -336,8 +360,9 @@ namespace FlexKit
 	/************************************************************************************************/
 
 
-	void CBTBuffer::PipelineStates::QueueReload(IRenderSystem& renderSystem)
+	void CBTBuffer::PipelineStates::QueueReload()
 	{
+		IRenderSystem& renderSystem = IRenderSystem::GetInstance();
 		renderSystem.QueuePSOLoad(SumReductionCBT);
 	}
 
@@ -345,9 +370,9 @@ namespace FlexKit
 	/************************************************************************************************/
 
 
-	void CBTBuffer::PipelineStates::Initialize(IRenderSystem& renderSystem)
+	void CBTBuffer::PipelineStates::Initialize()
 	{
-		init(*this, renderSystem);
+		init(*this);
 	}
 
 
@@ -356,7 +381,25 @@ namespace FlexKit
 
 	void CBTBuffer::ReloadShaders()
 	{
-		states.QueueReload(renderSystem);
+		states.QueueReload();
+	}
+
+
+	/************************************************************************************************/
+
+
+	ResourceHandle CBTBuffer::GetBuffer() const noexcept
+	{
+	    return buffer;
+	}
+	
+    
+	/************************************************************************************************/
+
+
+    uint32_t CBTBuffer::GetMaxDepth() const noexcept
+	{
+	    return maxDepth;
 	}
 
 
@@ -365,6 +408,8 @@ namespace FlexKit
 
 	void CBTBuffer::Initialize(const CBTBufferDescription& description)
 	{
+		auto& renderSystem = IRenderSystem::GetInstance();
+
 		if (buffer != InvalidHandle)
 			renderSystem.ReleaseResource(buffer);
 
@@ -372,10 +417,22 @@ namespace FlexKit
 		const size_t wordSize	= Max(bitCount / 32 + (bitCount % 32 == 0 ? 0 : 1), 16);
 		const size_t byteSize	= Max(bitCount / 8 + (bitCount % 8 == 0 ? 0 : 1), 128);
 
+		auto allocation = renderSystem.CreateDescriptorRange(1);
+		if (!allocation)
+		{
+			FK_LOG_ERROR("Failed to allocate descriptor range!");
+			return;
+		}
+
+		descriptor	= allocation.value();
 		buffer		= renderSystem.CreateGPUResource(GPUResourceDesc::UAVResource(byteSize));
 		maxDepth	= description.maxDepth;
 		bufferSize	= wordSize;
-
+		
+		if (buffer == InvalidHandle)
+			throw std::runtime_error{"Failed to allocate CBT Buffer!"};
+	    
+		renderSystem.CreateBufferView(buffer, descriptor);
 		renderSystem.SetDebugName(buffer, "CBTBuffer");
 
 		bitField.resize(Max(1, bitCount / 64 + (bitCount % 64 == 0 ? 0 : 1)));
@@ -403,8 +460,6 @@ namespace FlexKit
 			{
 				ctx.BeginEvent_DEBUG("CBTBuffer::SumReduction");
 
-				uint32_t bufferSize = 32;
-
 				struct
 				{
 					uint32_t maxDepth;
@@ -431,7 +486,7 @@ namespace FlexKit
 					constants.start_IN	= GetBitOffset(ipow(2, maxDepth - 0 - i));
 					constants.start_OUT	= GetBitOffset(ipow(2, maxDepth - 1 - i));
 
-					ctx.SetComputeConstantValue(1, 6, &constants);
+					ctx.SetComputeConstantValue(6, &constants);
 					ctx.Dispatch({ steps / 1024 + (steps % 1024 != 0 ? 1 : 0), 1, 1 });
 
 					ctx.AddUAVBarrier(handler.GetResource(args.buffer), -1, DeviceLayout::Unknown, Sync_Compute, Sync_Compute);
@@ -463,7 +518,7 @@ namespace FlexKit
 			},
 			[this](InitializeCBTree& args, ResourceHandler& handler, IDirectContext& ctx, iAllocator& allocator)
 			{
-				auto upload = ctx.ReserveDirectUploadSpace(bufferSize);
+				auto upload = ctx.ReserveDirectUploadSpace(bitField.ByteSize());
 				memcpy(upload.buffer, bitField.data(), bitField.ByteSize());
 				ctx.CopyBuffer(upload, handler.CopyDest(args.buffer, ctx));
 			}

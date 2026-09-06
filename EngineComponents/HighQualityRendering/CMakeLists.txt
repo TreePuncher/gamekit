@@ -1,6 +1,5 @@
 cmake_minimum_required(VERSION 3.31)
 
-add_subdirectory(CBT)
 add_subdirectory(GI)
 add_subdirectory(TextureStreaming)
 add_subdirectory(Transparency)
@@ -27,6 +26,7 @@ target_sources(
     PUBLIC
     FILE_SET highqualityrendering_headers
     TYPE HEADERS
+    BASE_DIRS "includes"
     FILES
     "includes/AnimationClusteredRendering.hpp"
     "includes/ClusteredRendering.hpp"
@@ -37,9 +37,7 @@ target_sources(
     "includes/WorldRender.hpp"
 )
 
-target_link_libraries(HighQualityRenderingComponent PRIVATE flex)
-
-target_include_directories(HighQualityRenderingComponent PUBLIC includes)
+target_link_libraries(HighQualityRenderingComponent PRIVATE flex TextureStreaming)
 
 install(TARGETS HighQualityRenderingComponent FILE_SET highqualityrendering_headers)
 install(TARGETS HighQualityRenderingComponent DESTINATION lib)

@@ -594,7 +594,7 @@ namespace FlexKit
 							return pass == SHADOWMAPPASS;
 						}); res != passes.end())
 					{
-						PushDraw(entity, view.GetBrush(), drawList, lightPosition);
+						PushDraw(entity, view.GetBrush(), drawList, lightPosition, lightPosition);
 					}
 					else if (auto res = std::find_if(passes.begin(), passes.end(),
 							[](auto& pass)
@@ -696,7 +696,7 @@ namespace FlexKit
 				if (intersections[0] || intersections[1] || intersections[2] ||
 					intersections[3] || intersections[4] || intersections[5])
 				{
-					ctx.SetGraphicsConstantValue(2, 16, float4x4_GPU{ WT });
+					ctx.SetGraphicsConstantValue(16, float4x4_GPU{ WT });
 
 					for (uint32_t itr = 0; itr < 6; itr++)
 					{
@@ -714,7 +714,7 @@ namespace FlexKit
 									.Idx	= itr,
 									.maxZ	= light.R };
 
-							ctx.SetGraphicsConstantValue(0, 34, &tempConstants);
+							ctx.SetGraphicsConstantValue(34, &tempConstants);
 							ctx.DrawIndexedInstanced(indexCount);
 						}
 					}
@@ -771,7 +771,7 @@ namespace FlexKit
 							const float4x4 WT			= (float4x4)nodeView.GetWT();
 							const float4 brushPOS_WT	= WT * float4(triMesh->bs.xyz(), 1);
 
-							ctx.SetGraphicsConstantValue(2, 16, float4x4{ WT });
+							ctx.SetGraphicsConstantValue(16, float4x4{ WT });
 							ctx.SetGraphicsConstantBufferView(3, poseConstants);
 
 							for (uint32_t itr = 0; itr < 6; itr++)
@@ -791,7 +791,7 @@ namespace FlexKit
 
 								if (Intersects(fustrum[itr], float4{ brushPOS_WT.xyz(), triMesh->bs.w }))
 								{
-									ctx.SetGraphicsConstantValue(0, 40, &tempConstants);
+									ctx.SetGraphicsConstantValue(40, &tempConstants);
 									ctx.DrawIndexedInstanced(indexCount);
 								}
 							}
@@ -824,9 +824,9 @@ namespace FlexKit
 			auto& entity = *visible.entity;
 
 			Apply(entity,
-				[&](BrushView& view)
+				[&](BrushView& brush, SceneNodeView& node)
 				{
-					auto passes = materials.GetPasses(view.GetMaterial());
+					auto passes = materials.GetPasses(brush.GetMaterial());
 
 					if (auto res = std::find_if(passes.begin(), passes.end(),
 						[](auto& pass)
@@ -834,7 +834,7 @@ namespace FlexKit
 							return pass == SHADOWMAPPASS;
 						}); res != passes.end())
 					{
-						PushDraw(entity, view.GetBrush(), drawList, lightPosition);
+						PushDraw(entity, brush.GetBrush(), drawList, node.GetPosition(), lightPosition);
 					}
 					else if (auto res = std::find_if(passes.begin(), passes.end(),
 							[](auto& pass)
@@ -882,8 +882,8 @@ namespace FlexKit
 					.Idx	= 0,
 					.maxZ	= light.R };
 
-			ctx.SetGraphicsConstantValue(2, 16, float4x4_GPU{ WT });
-			ctx.SetGraphicsConstantValue(0, 34, &drawConstants);
+			ctx.SetGraphicsConstantValue(16, float4x4_GPU{ WT });
+			ctx.SetGraphicsConstantValue(34, &drawConstants, 16);
 
 			const size_t meshCount = meshes.size();
 			for(size_t I = 0; I < meshCount; I++)
@@ -957,8 +957,8 @@ namespace FlexKit
 								.maxZ	= light.R
 						};
 
-						ctx.SetGraphicsConstantValue(2, 16, float4x4_GPU{ WT });
-						ctx.SetGraphicsConstantValue(0, 40, &drawConstants);
+						ctx.SetGraphicsConstantValue(16, float4x4_GPU{ WT });
+						ctx.SetGraphicsConstantValue(40, &drawConstants, 16);
 						ctx.SetGraphicsConstantBufferView(3, ConstantBufferDataSet{ poseTemp, animatedConstantBuffer });
 
 						for(auto mesh : draw.meshes)

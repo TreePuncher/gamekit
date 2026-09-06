@@ -1,4 +1,4 @@
-#OBJLoading
+#HighQualityRendering
 
 project(HighQualityRendering)
 
@@ -18,3 +18,8 @@ endif()
 
 file(COPY "${FLEX_ROOT}/shaders" DESTINATION ${PROJECT_BINARY_DIR}/assets)
 
+
+add_custom_command(TARGET HighQualityRenderingExample POST_BUILD
+  COMMAND ${CMAKE_COMMAND} -E copy -t $<TARGET_FILE_DIR:HighQualityRenderingExample> $<TARGET_RUNTIME_DLLS:HighQualityRenderingExample>
+  COMMAND_EXPAND_LISTS
+)

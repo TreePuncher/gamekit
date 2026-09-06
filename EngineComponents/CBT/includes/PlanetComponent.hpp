@@ -31,8 +31,7 @@ namespace FlexKit
 	constexpr PSOHandle PlanetTestPSO		= PSOHandle(GetTypeGUID(PLANETTESTPSO));
 	constexpr PSOHandle SumReductionCBTPSO	= PSOHandle(GetTypeGUID(SUMREDUCTIONCBT));
 
-
-	void RegisterPlanetRenderingPipelineStates(IRenderSystem&);
+	void RegisterPlanetRenderingPipelineStates(struct IRenderSystem&);
 	void PlanetGBufferPass(ExtraGBufferPassInputs& inputs);
 	void PlanetTestPass(ExtraForwardPassInputs& inputs);
 }

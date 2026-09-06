@@ -708,6 +708,9 @@ namespace FlexKit
 
     uint32_t ModifiableShape::AddPolygon(const uint32_t* vertexStart, const uint32_t* vertexEnd)
     {
+        if (std::distance(vertexStart, vertexEnd) < 3)
+            return 0xffffffff;
+        
         uint32_t firstEdge      = 0xffffffff;
         uint32_t previousEdge   = 0xffffffff;
         const uint32_t faceIdx  = (uint32_t)wFaces.size();

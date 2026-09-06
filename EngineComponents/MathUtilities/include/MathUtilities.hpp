@@ -1209,7 +1209,7 @@ namespace FlexKit
 		using V128_TY = ConditionalType_t<PAD, V_TY, Empty>;
 		using V256_TY =
 			ConditionalType_t<PAD, 
-	            ConditionalType_t<std::is_same_v<double, TY>, simde__m256d, simde__m128>, 
+	            ConditionalType_t<std::is_same_v<double, TY>, simde__m256d, simde__m256d>,
 	            Empty>;
 
 		using SIMD_TY	= ConditionalType_t<PAD, V_TY, Empty>;
@@ -1272,7 +1272,17 @@ namespace FlexKit
 			}
 		}
 
-		auto SetSIMD256(const V256_TY& vin, size_t idx = 0) const noexcept requires(std::is_same_v<double, TY>&& PAD)
+		auto SetSIMD(const V256_TY& vin, size_t idx = 0) noexcept requires(std::is_same_v<double, TY>&& PAD)
+		{
+			if constexpr (PAD)
+				vector256[idx] = vin;
+			else
+			{
+				memcpy(&vector, &vin, sizeof(TY) * 3);
+			}
+		}
+
+		auto SetSIMD256(const V256_TY& vin, size_t idx = 0) noexcept requires(std::is_same_v<double, TY>&& PAD)
 		{
 			if constexpr (PAD)
 				vector256[idx] = vin;
@@ -1793,9 +1803,11 @@ namespace FlexKit
 				else
 				{
 					TY sum = 0;
-					for (auto element : vector)
-						sum += element * element;
-
+					for (uint32_t i = 0; i < SIZE; i++)
+					{
+						auto e = vector[i];
+						sum += e * e;
+					}
 					return sqrt(sum);
 				}
 			}

@@ -7,11 +7,11 @@ namespace FlexKit
 {	/************************************************************************************************/
 
 
-	size_t CreateSortingID(bool Posed, bool Textured, size_t Depth)
+	uint64_t CreateSortingID(bool Posed, bool Textured, size_t Depth)
 	{
-		size_t DepthPart	= (Depth & 0x00ffffffffffff);
-		size_t PosedBit		= (size_t(Posed)	<< (Posed		? 63 : 0));
-		size_t TextureBit	= (size_t(Textured) << (Textured	? 62 : 0));
+		uint64_t DepthPart	= (Depth & 0x00ffffffffffff);
+		uint64_t PosedBit	= (uint64_t(Posed)	<< (Posed		? 63 : 0));
+		uint64_t TextureBit	= (uint64_t(Textured) << (Textured	? 62 : 0));
 
 		return DepthPart | PosedBit | TextureBit;
 	}
@@ -21,17 +21,6 @@ namespace FlexKit
 		if(!drawList.size())
 			return;
 
-		auto CP = FlexKit::GetPositionW(C->Node);
-		for(auto& v : drawList)
-		{
-			auto b = v.brush;
-			auto P = FlexKit::GetPositionW( b->node );
-
-			auto Depth = (size_t)abs(float3(CP - P).magnitudeSq() * 10000);
-			auto SortID = CreateSortingID(false, b->Textured, Depth);
-			v.SortID = SortID;
-		}
-		
 		std::sort(drawList.begin(), drawList.end(), [](const BrushEntry& R, const BrushEntry& L ) -> bool
 		{
 			return ( (size_t)R.SortID < (size_t)L.SortID);

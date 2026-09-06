@@ -16,13 +16,13 @@ target_sources(
     MathUtilities PUBLIC
     FILE_SET math_headers
     TYPE HEADERS
+    BASE_DIRS "include"
     FILES
     "include/MathUtilities.hpp"
 )
 
 target_include_directories(MathUtilities
     PUBLIC
-    "include"
      ${SIMDE_INCLUDE_DIRS}
      ${FLEX_ROOT}/core/include
     )

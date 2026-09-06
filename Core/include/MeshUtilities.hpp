@@ -126,7 +126,11 @@ namespace FlexKit
 	};
 
 
+
 	using VertexIndexList = static_vector<VertexField>;
+
+
+	uint32_t GetPointId(const VertexIndexList& fields) noexcept;
 
 	struct VertexToken
 	{
@@ -134,7 +138,9 @@ namespace FlexKit
 	};
 
 	struct FaceToken
-	{};
+	{
+		static_vector<uint32_t> vertexIds;
+	};
 
 	using MeshToken = std::variant<
 		PointToken,

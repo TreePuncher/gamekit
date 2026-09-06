@@ -1019,12 +1019,12 @@ namespace dx_Internal
 	/************************************************************************************************/
 
 
-	void dxDirectContext::SetGraphicsConstantValue(size_t slot, size_t valueCount, const void* data_ptr, size_t offset)
+	void dxDirectContext::SetGraphicsConstantValue(size_t valueCount, const void* data_ptr, size_t offset)
 	{
 		if (!CurrentGraphicsRootSig())
 			return;
 
-		const uint32_t idx = CurrentGraphicsRootSig()->GetIndex(slot, RootSignature::SlotType::UINT);
+		const uint32_t idx = CurrentGraphicsRootSig()->GetIndex(0, RootSignature::SlotType::UINT);
 		DeviceContext->SetGraphicsRoot32BitConstants((UINT)idx, (UINT)valueCount, data_ptr, (UINT)offset);
 	}
 
@@ -1338,12 +1338,12 @@ namespace dx_Internal
 	/************************************************************************************************/
 
 
-	void dxDirectContext::SetComputeConstantValue(size_t slot, size_t valueCount, const void* data_ptr, size_t offset)
+	void dxDirectContext::SetComputeConstantValue(size_t valueCount, const void* data_ptr, size_t offset)
 	{
 		if (!CurrentComputeRootSig())
 			return;
 
-		const uint32_t  idx = CurrentComputeRootSig()->GetIndex(slot, RootSignature::SlotType::UINT);
+		const uint32_t  idx = CurrentComputeRootSig()->GetIndex(0, RootSignature::SlotType::UINT);
 		DeviceContext->SetComputeRoot32BitConstants((UINT)idx, (UINT)valueCount, data_ptr, (UINT)offset);
 	}
 

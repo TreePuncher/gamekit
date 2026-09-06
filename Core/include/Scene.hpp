@@ -593,7 +593,7 @@ namespace FlexKit
 
 	ComputeLod_RES ComputeLOD(const Brush& b, const float3 CameraPosition, const float maxZ);
 
-	void PushDraw(GameObject&, const Brush& b, BrushDrawList& pvs, const float3 CameraPosition, float maxZ = 10'000.0f);
+	void PushDraw(GameObject&, const Brush& b, BrushDrawList& pvs, const double3& objPosition, const double3& CameraPosition, float maxZ = 10'000.0f);
 
 	struct SceneRayCastResult
 	{

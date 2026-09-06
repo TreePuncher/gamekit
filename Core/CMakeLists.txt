@@ -81,6 +81,7 @@ target_sources(
     flex PUBLIC
     FILE_SET flex_headers
     TYPE HEADERS
+    BASE_DIRS "include"
     FILES
     "include/AnimationComponents.hpp"
     "include/AnimationRuntimeUtilities.hpp"
@@ -148,7 +149,6 @@ target_sources(
 
 target_include_directories(flex
     PUBLIC
-    "include"
     ${FLEX_ROOT}/ThirdParty/
     )
 

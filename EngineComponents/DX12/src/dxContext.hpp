@@ -75,7 +75,7 @@ namespace dx_Internal
 		void SetDepthStencil			(ResourceHandle DS) final;
 		void SetInputPrimitive			(EInputPrimitive primitive) final;
 
-		void SetGraphicsConstantValue	(size_t idx, size_t valueCount, const void* data_ptr, size_t offset = 0) final;
+		void SetGraphicsConstantValue	(size_t valueCount, const void* data_ptr, size_t offset = 0) final;
 
 		void NullGraphicsConstantBufferView	(size_t idx) final;
 		void SetGraphicsConstantBufferView	(size_t idx, const ConstantBufferHandle CB, size_t Offset = 0) final;
@@ -100,7 +100,7 @@ namespace dx_Internal
 
 		void SetComputeShaderResourceView	(size_t idx, ResourceHandle resource, size_t offset = 0) final;
 		void SetComputeUnorderedAccessView	(size_t idx, ResourceHandle resource, size_t offset = 0) final;
-		void SetComputeConstantValue		(size_t idx, size_t valueCount, const void* data_ptr, size_t offset = 0) final;
+		void SetComputeConstantValue		(size_t valueCount, const void* data_ptr, size_t offset = 0) final;
 
 
 		void BeginQuery	(QueryHandle query, size_t idx) final;
@@ -323,11 +323,11 @@ namespace dx_Internal
 
 		iAllocator*									Memory;
 
-#if USING(AFTERMATH)
-public:
-		GFSDK_Aftermath_ContextHandle   AFTERMATH_context;
-private:
-#endif
+//#if USING(AFTERMATH)
+//public:
+//		//GFSDK_Aftermath_ContextHandle   AFTERMATH_context;
+//private:
+//#endif
 	};
 
 	

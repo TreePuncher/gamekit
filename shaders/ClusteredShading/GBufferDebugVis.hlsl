@@ -30,13 +30,16 @@ float3 Decode(float2 e)
 [[fk::RootSignature(id=rootsig1)]]
 float4 GBufferDebug(const float4 XY : SV_POSITION) : SV_TARGET
 {
-	const float d = Depth.Sample(NearestPoint, XY.xy / float2(800, 600));
+	uint width, height, _;
+	Depth.GetDimensions(0, width, height, _);
+
+	const float d = Depth.Sample(NearestPoint, XY.xy / float2(width, height));
 
 	if ( d == 1.0f)
 		return 0.0f;
 
-	const float3 n		= Decode(Normal.Sample(NearestPoint, XY.xy / float2(800, 600))) * 2.0f + 0.5f;
-	const float4 sample = Albedo.Sample(NearestPoint, XY.xy / float2(800, 600));
+	const float3 n		= Decode(Normal.Sample(NearestPoint, XY.xy / float2(width, height))) * 2.0f + 0.5f;
+	const float4 sample = Albedo.Sample(NearestPoint, XY.xy / float2(width, height));
 	return float4(float3(1.0f, 1.0f, 1.0f) * pow(saturate(d * 500.0f), 2.2f), 1.0f) + float4(n, 0.0f);
 	
     //return float4(n * 2 + 0.5f, saturate(d * 1000.0f));

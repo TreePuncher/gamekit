@@ -1,5 +1,7 @@
 #include "CBTTerrain.hpp"
 #include <CameraComponent.hpp>
+#include <FrameGraph.hpp>
+#include <RenderSystemInterface.hpp>
 #include <TextureUtilities.hpp>
 #include <stb_image.h>
 
@@ -8,11 +10,19 @@ namespace FlexKit
 {	/************************************************************************************************/
 
 
-	CBTTerain::CBTTerain(iAllocator& persistent, IRenderSystem& renderSystem) :
-		cbt{ renderSystem, persistent }
+	inline static IndirectLayout indirectDispatchLayout;
+	inline static IndirectLayout indirectDrawLayout;
+
+
+	/************************************************************************************************/
+
+
+	CBTTerain::CBTTerain(iAllocator& persistent) :
+		cbt{ persistent }
 	{
 		static bool registerStates = [&]
 			{
+				auto& renderSystem = IRenderSystem::GetInstance();
 				RegisterAdaptiveUpdateCBT(renderSystem);
 
 				renderSystem.GetPSO(AdaptiveTerrainUpdate, persistent);
@@ -20,7 +30,7 @@ namespace FlexKit
 				indirectDispatchLayout = renderSystem.CreateIndirectLayout(
 					{
 						IndirectDrawDescription{
-							IndirectDrawDescription::Constant{.rootParameterIdx = 3, .destinationOffset = 0, .numValues = 1 } },
+							IndirectDrawDescription::Constant( 0, 1 ) },
 						IndirectDrawDescription{ IndirectLayoutEntryType::DispatchCall },
 					},
 					persistent, temp);
@@ -36,6 +46,8 @@ namespace FlexKit
 				return true;
 			}();
 
+
+		auto& renderSystem = IRenderSystem::GetInstance();
 
 		const uint32_t depth = 27;
 		cbt.Initialize({ .maxDepth = depth });
@@ -60,7 +72,7 @@ namespace FlexKit
 			{
 				return PipelineBuilder{ irs, tempAllocator }.
 					AddComputeShader("AdaptiveUpdateGetArgs", R"(assets\shaders\CBT\CBT_GetArguments.hlsl)", { .hlsl2021 = true }).
-					Build(irs);
+					Build(irs, tempAllocator);
 			});
 
 		renderSystem.RegisterPSOLoader(
@@ -69,7 +81,7 @@ namespace FlexKit
 			{
 				return PipelineBuilder{ irs, tempAllocator }.
 					AddComputeShader("UpdateAdaptiveTerrain", R"(assets\shaders\CBT\CBT_TerrainAdapt.hlsl)", { .hlsl2021 = true }).
-					Build(irs);
+					Build(irs, tempAllocator);
 			});
 
 		renderSystem.RegisterPSOLoader(
@@ -78,13 +90,13 @@ namespace FlexKit
 			{
 				return PipelineBuilder{ irs, tempAllocator }.
 					AddComputeShader("AdaptiveDrawGetArgs", R"(assets\shaders\CBT\CBT_GetArguments.hlsl)", { .hlsl2021 = true }).
-					Build(irs);
+					Build(irs, tempAllocator);
 			});
 
 		renderSystem.RegisterPSOLoader(
-			RenderTerrain, [](IRenderSystem& irs, iAllocator& allocator) -> LoadPipelineStateRes
+			RenderTerrain, [](IRenderSystem& irs, iAllocator& tempAllocator) -> LoadPipelineStateRes
 			{
-				return PipelineBuilder{ irs, allocator }.
+				return PipelineBuilder{ irs, tempAllocator }.
 						AddInputTopology(ETopology::EIT_TRIANGLE).
 						AddVertexShader("DrawCBTTerrain_VS", "assets\\shaders\\cbt\\CBT_DebugVis.hlsl", { .hlsl2021 = true }).
 						AddPixelShader("DrawCBTTerrain_PS1", "assets\\shaders\\cbt\\CBT_DebugVis.hlsl", { .hlsl2021 = true }).
@@ -99,13 +111,13 @@ namespace FlexKit
 								.stencilEnable	= false
 							}).
 						AddDepthStencilFormat(DeviceFormat::D32_FLOAT).
-						Build(irs);
+						Build(irs, tempAllocator);
 			});
 
 		renderSystem.RegisterPSOLoader(
-			RenderTerrainWireframe, [](IRenderSystem& irs, iAllocator& allocator) -> LoadPipelineStateRes
+			RenderTerrainWireframe, [](IRenderSystem& irs, iAllocator& tempAllocator) -> LoadPipelineStateRes
 			{
-				return PipelineBuilder{ irs, allocator }.
+				return PipelineBuilder{ irs, tempAllocator }.
 						AddInputTopology(ETopology::EIT_TRIANGLE).
 						AddVertexShader("DrawCBTTerrain_VS", "assets\\shaders\\cbt\\CBT_TerrainForward.hlsl", { .hlsl2021 = true }).
 						AddPixelShader("DrawCBTTerrain_PS2", "assets\\shaders\\cbt\\CBT_TerrainForward.hlsl", { .hlsl2021 = true }).
@@ -121,7 +133,7 @@ namespace FlexKit
 								.stencilEnable	= false,
 							}).
 						AddDepthStencilFormat(DeviceFormat::D32_FLOAT).
-						Build(irs);
+						Build(irs, tempAllocator);
 			});
 
 		renderSystem.QueuePSOLoad(AdaptiveTerrainUpdateArgs);
@@ -133,7 +145,7 @@ namespace FlexKit
 	/************************************************************************************************/
 
 
-	void CBTTerain::LoadHeightMapFromPath(IRenderSystem& renderSystem, std::filesystem::path heightMapPath, iAllocator& allocator)
+	void CBTTerain::LoadHeightMapFromPath(IRenderSystem& renderSystem, const std::filesystem::path& heightMapPath, iAllocator& allocator)
 	{
 		int width, height, channels;
 		auto heightValues = stbi_loadf(heightMapPath.string().c_str(), &width, &height, &channels, 1);
@@ -183,19 +195,15 @@ namespace FlexKit
 	/************************************************************************************************/
 
 
-	void CBTTerain::AdaptiveLODUpdate(CameraHandle camera, ReserveConstantBufferFunction& cbAllocator, FrameGraph& frameGraph, double dT)
+	void CBTTerain::AdaptiveLODUpdate(CameraHandle camera, FrameGraph& frameGraph, double dT)
 	{
 		struct CBT_UpdateAdaptiveTerrain
 		{
 			FrameResourceHandle				indirectArgumentsBuffer;
 			FrameResourceHandle				cbtBuffer;
-			ReserveConstantBufferFunction	cbAllocator;
 		};
 
-		frameGraph.AddNode<CBT_UpdateAdaptiveTerrain>(
-			{
-				.cbAllocator = cbAllocator
-			},
+		frameGraph.AddNode<CBT_UpdateAdaptiveTerrain>({},
 			[&](FlexKit::FrameGraphNodeBuilder& builder, CBT_UpdateAdaptiveTerrain& args)
 			{
 				builder.Requires(AdaptiveTerrainUpdate);
@@ -213,7 +221,7 @@ namespace FlexKit
 				ctx.SetComputePipelineState(AdaptiveTerrainUpdateArgs, threadLocalAllocator);
 				ctx.SetComputeUnorderedAccessView(0, resources.GetResource(args.cbtBuffer));
 				ctx.SetComputeUnorderedAccessView(1, resources.GetResource(args.indirectArgumentsBuffer));
-				ctx.SetComputeConstantValue(2, 1, &maxDepth);
+				ctx.SetComputeConstantValue(1, &maxDepth);
 				ctx.Dispatch({ 1, 1, 1 });
 
 				static double t = (FlexKit::pi * 3.0f / 2.0f);
@@ -237,13 +245,13 @@ namespace FlexKit
 					.frustum	= GetFrustumVS(camera)
 				};
 
-				CBPushBuffer			cbLocalAllocator{ args.cbAllocator(AlignedSize(sizeof(intersectionConstants))) };
+				CBPushBuffer			cbLocalAllocator{ resources.ReserveCB(AlignedSize(sizeof(intersectionConstants))) };
 				ConstantBufferDataSet	frustumConstants{ intersectionConstants, cbLocalAllocator };
 
 				ctx.SetComputePipelineState(AdaptiveTerrainUpdate, threadLocalAllocator);
 				ctx.SetComputeUnorderedAccessView(0, resources.UAV(args.cbtBuffer, ctx));
-				ctx.SetComputeConstantValue(1, 18, &constants);
-				ctx.SetComputeDescriptorTable(2, textureDesc);
+				ctx.SetComputeConstantValue(18, &constants);
+				ctx.SetComputeDescriptorSet(2, textureDesc);
 				ctx.SetComputeConstantBufferView(4, frustumConstants);
 				ctx.ExecuteIndirect(resources.IndirectArgs(args.indirectArgumentsBuffer, ctx), indirectDispatchLayout, 0);
 
@@ -301,14 +309,14 @@ namespace FlexKit
 				ctx.SetComputePipelineState(AdaptiveTerrainDrawArgs, threadLocalAllocator);
 				ctx.SetComputeUnorderedAccessView(0, resources.UAV(debugVis.cbtBuffer, ctx));
 				ctx.SetComputeUnorderedAccessView(1, resources.UAV(debugVis.indirectArgumentsBuffer, ctx));
-				ctx.SetComputeConstantValue(2, 1, &constants.maxDepth);
+				ctx.SetComputeConstantValue(1, &constants.maxDepth);
 				ctx.Dispatch({ 1, 1, 1 });
 
 				ctx.SetGraphicsPipelineState(RenderTerrain, threadLocalAllocator);
 
-				ctx.SetGraphicsConstantValue(0, 18, &constants);
+				ctx.SetGraphicsConstantValue(18, &constants);
 				ctx.SetGraphicsShaderResourceView(1, resources.NonPixelShaderResource(debugVis.cbtBuffer, ctx));
-				ctx.SetGraphicsDescriptorTable(2, textureDesc);
+				ctx.SetGraphicsDescriptorSet(2, textureDesc);
 				
 				RenderTargetList renderTargets = { resources.RenderTarget(debugVis.renderTarget, ctx) };
 				ctx.SetScissorAndViewports(renderTargets);
@@ -346,7 +354,7 @@ namespace FlexKit
 
 /**********************************************************************
 
-Copyright (c) 2024 Robert May
+Copyright (c) 2024-26 Robert May
 
 Permission is hereby granted, free of charge, to any person obtaining a
 copy of this software and associated documentation files (the "Software"),

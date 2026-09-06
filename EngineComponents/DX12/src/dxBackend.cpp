@@ -1,4 +1,4 @@
-#include <src/dxRenderSystem.hpp>
+#include <dxRenderSystem.hpp>
 
 namespace FlexKit
 {

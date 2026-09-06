@@ -358,9 +358,9 @@ namespace FlexKit
 		temp(0, 3) = 0;
 		temp(1, 3) = 0;
 
-		ctx->SetGraphicsConstantValue(0, 16, &temp);
-		ctx->SetGraphicsConstantValue(0, 2, &wh, 16);
-		ctx->SetGraphicsConstantValue(0, 2, &translation, 18);
+		ctx->SetGraphicsConstantValue(16, &temp);
+		ctx->SetGraphicsConstantValue(2, &wh, 16);
+		ctx->SetGraphicsConstantValue(2, &translation, 18);
 		ctx->DrawIndexed(geometryEntry->indexCount);
 	}
 

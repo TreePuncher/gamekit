@@ -33,6 +33,11 @@
 #include <optional>
 #include <directx-dxc/dxcapi.h>
 
+
+#define PIX	ON
+#define AFTERMATH OFF
+
+
 #if USING(AFTERMATH)
 
 #include "..\ThirdParty\aftermath\include\GFSDK_Aftermath.h"
@@ -46,8 +51,8 @@
 #if USING(PIX)
 #define USE_PIX
 
-//#include <pix3.h>
-//#include <DXProgrammableCapture.h>
+#include <pix3.h>
+#include <DXProgrammableCapture.h>
 
 #endif
 
@@ -1959,6 +1964,7 @@ FLEXKITAPI void SetDebugName(ID3D12Object* Obj, const char* cstr, size_t size);
 			op();
 		}
 
+
 		const IPipelineState*									GetPSO(PSOHandle StateID, iAllocator& temp) override;
 		const IPipelineInterface* const							GetPSORootSignature(PSOHandle StateID) const override;
 		std::tuple<IPipelineState*, const IPipelineInterface*>	GetPSOAndRootSignature(PSOHandle StateID, iAllocator& temp) const override;
@@ -1967,6 +1973,7 @@ FLEXKITAPI void SetDebugName(ID3D12Object* Obj, const char* cstr, size_t size);
 		void					RegisterPSOLoader(PSOHandle State, LOADSTATE_FN FN);
 		virtual void			LoadPSOIfRequired(PSOHandle State) final;
 		virtual void			QueuePSOLoad(PSOHandle State) final;
+		virtual void			WaitForPSO(PSOHandle state, iAllocator& temp) final;
 
 		virtual uint64_t	GetCurrentCounter();
 		virtual void		SyncUploadTo(SyncPoint);
@@ -2079,6 +2086,7 @@ FLEXKITAPI void SetDebugName(ID3D12Object* Obj, const char* cstr, size_t size);
 		[[nodiscard]]		  IndirectLayout			CreateIndirectLayout(static_vector<IndirectDrawDescription> entries, iAllocator* allocator, const IPipelineInterface* signature = nullptr);
 		[[nodiscard]] virtual ReadBackResourceHandle	CreateReadBackBuffer(const size_t bufferSize);
 		              virtual void						CreateTextureView(ResourceHandle, DescHeapPOS, ViewOptions options = {}) final;
+					  virtual void						CreateBufferView(ResourceHandle, DescHeapPOS) final;
 
 		virtual SubAllocation		ReserveConstantBuffer(ConstantBufferHandle CB, size_t reserveSize)	noexcept final;
 		virtual SubAllocation		ReserveVertexBuffer(VertexBufferHandle CB, size_t reserveSize)		noexcept final;

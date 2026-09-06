@@ -92,7 +92,6 @@ namespace dx_Internal
 	{
 		switch (state)
 		{
-		case PSO_States::LoadQueued:
 		case PSO_States::LoadInProgress: 
 		{
 			std::mutex			M;
@@ -113,6 +112,12 @@ namespace dx_Internal
 			FK_LOG_ERROR("TRYING TO LOAD A UNLOADABLE PSO!");
 			// TODO: Handle Load Failures
 		}	return;
+		case PSO_States::LoadQueued:
+		{
+			auto stateExpected = state.load(std::memory_order_acquire);
+			if (!state.compare_exchange_strong(stateExpected, PSO_States::LoadInProgress))
+				return WaitForLoad(temp);
+		}
 		case PSO_States::Unloaded:
 		{
 			while (true)
@@ -416,7 +421,7 @@ namespace dx_Internal
 
 
 	/************************************************************************************************/
-	// Less then Ideal
+	// Less than Ideal
 
 	dxPipelineStateObject* dxPipelineStateTable::_GetStateObject(PSOHandle handle) const
 	{

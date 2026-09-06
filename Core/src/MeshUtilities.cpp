@@ -30,6 +30,19 @@ namespace FlexKit
 {   /************************************************************************************************/
 
 
+	uint32_t GetPointId(const VertexIndexList& fields) noexcept
+	{
+		for (const auto& f : fields)
+			if (f.type == VertexField::Point)
+				return f.idx;
+
+		return 0xffffffff;
+	}
+
+	
+    /************************************************************************************************/
+
+
 	bool operator < ( const CombinedVertex::IndexBitField lhs, const CombinedVertex::IndexBitField rhs )
 	{
 		return lhs.Hash() > rhs.Hash();
@@ -1070,6 +1083,8 @@ namespace FlexKit
 
 				int BOTH = hl.BOTHPARTS;
 
+				uint32_t vertexTokenCount = 0;
+
 				switch (hl.BOTHPARTS)
 				{
 				case 0x00002320: // Comment
@@ -1118,15 +1133,17 @@ namespace FlexKit
 				{
 					int spacecount = GetIndiceCount	( in_Line, LineLength );
 					int slashcount = GetSlashCount	( in_Line, LineLength );
+					static_vector<uint32_t> vertexIds;
 
 					for (auto itr = 0; itr <= spacecount; itr++)
 					{
 						VertexToken vertex;
 						ExtractFace(in_Line, LineLength, vertex, itr, slashcount);
+						vertexIds.push_back(GetPointId(vertex.vertex));
 						TL.emplace_back(vertex);
 					}
 
-					TL.emplace_back(FaceToken{});
+					TL.emplace_back(FaceToken{ .vertexIds = vertexIds });
 				}
 				break;
 				default:

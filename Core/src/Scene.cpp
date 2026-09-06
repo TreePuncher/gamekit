@@ -1044,10 +1044,10 @@ namespace FlexKit
 	/************************************************************************************************/
 
 
-	void PushDraw(GameObject& gameObject, const Brush& brush, BrushDrawList& pvs, const float3 CameraPosition, float maxZ)
+	void PushDraw(GameObject& gameObject, const Brush& brush, BrushDrawList& pvs, const double3& objPos, const double3& CameraPos, float maxZ)
 	{
-		auto brushPosition      = GetPositionW(brush.node);
-		auto distanceFromView   = (CameraPosition - brushPosition).magnitude();
+		const double3 displacementFromView	= (CameraPos - objPos);
+		const double distanceFromView		= displacementFromView.magnitude();
 
 		static_vector<uint8_t> lodLevels;
 		for(auto mesh : brush.meshes)
@@ -1083,9 +1083,10 @@ namespace FlexKit
 			lodLevels.push_back(Max(requestedLodLevel, highestLoadedLod));
 		}
 
+		const uint64_t depthKey = (size_t)(0x00ffffffffffff * (distanceFromView / maxZ));
 		pvs.push_back(
 			BrushEntry{
-				.SortID         = CreateSortingID(false, false, (size_t)distanceFromView),
+				.SortID         = CreateSortingID(false, false, depthKey),
 				.brush          = &brush,
 				.gameObject     = &gameObject,
 				.LODlevel       = lodLevels });
@@ -1106,8 +1107,8 @@ namespace FlexKit
 
 		auto& cameraComponent = CameraComponent::GetComponent();
 
-		const auto CameraNode = cameraComponent.GetCameraNode(Camera);
-		const float3	POS = GetPositionW(CameraNode);
+		const auto CameraNode	= cameraComponent.GetCameraNode(Camera);
+		const double3 camPOS	= GetPositionW(CameraNode);
 
 		const Frustum F = GetFrustum(Camera);
 		const auto& Visibles = SceneVisibilityComponent::GetComponent();
@@ -1132,7 +1133,7 @@ namespace FlexKit
 						[&](BrushView& view)
 						{
 							const auto& brush = view.GetBrush();
-							PushDraw(*potentialVisible.entity, brush, solid, POS);
+							PushDraw(*potentialVisible.entity, brush, solid, Pw, camPOS);
 						});
 			}
 		}

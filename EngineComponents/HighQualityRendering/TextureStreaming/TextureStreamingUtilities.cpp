@@ -859,7 +859,7 @@ namespace FlexKit
 							}
 
 							ctx.SetGraphicsConstantBufferView(1, constants.value());
-							ctx.SetGraphicsConstantValue(2, 17, &passConstants);
+							ctx.SetGraphicsConstantValue(17, &passConstants);
 							ctx.SetGraphicsDescriptorSet(0, textureDescriptors);
 							ctx.DrawIndexed(lod.GetIndexCount());
 						}
@@ -902,8 +902,8 @@ namespace FlexKit
 								}
 
 								ctx.SetGraphicsConstantBufferView(1, constants.value());
-								ctx.SetGraphicsConstantValue(2, 1, &passConstants.bias, 0);
-								ctx.SetGraphicsConstantValue(2, 4, &passConstants.offsets, 1);
+								ctx.SetGraphicsConstantValue(1, &passConstants.bias, 0);
+								ctx.SetGraphicsConstantValue(4, &passConstants.offsets, 1);
 								ctx.SetGraphicsDescriptorSet(0, subMaterial.textureDescriptors);
 								ctx.DrawIndexed(subMesh.IndexCount, subMesh.BaseIndex);
 							}
@@ -1030,7 +1030,7 @@ namespace FlexKit
 							}
 
 							ctx.SetGraphicsConstantBufferView(1, constants.value());
-							ctx.SetGraphicsConstantValue(2, 17, &passConstants);
+							ctx.SetGraphicsConstantValue(17, &passConstants);
 							ctx.SetGraphicsDescriptorSet(0, textureDescriptors);
 							ctx.DrawIndexed(lod.GetIndexCount());
 						}
@@ -1064,7 +1064,7 @@ namespace FlexKit
 								}
 
 								ctx.SetGraphicsConstantBufferView(1, constants.value());
-								ctx.SetGraphicsConstantValue(2, 17, &passConstants);
+								ctx.SetGraphicsConstantValue(17, &passConstants);
 								ctx.SetGraphicsDescriptorSet(0, subMaterial.textureDescriptors);
 								ctx.DrawIndexed(subMesh.IndexCount, subMesh.BaseIndex);
 							}

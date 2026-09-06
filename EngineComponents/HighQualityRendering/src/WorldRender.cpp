@@ -1274,7 +1274,7 @@ namespace FlexKit
 				for (const BrushEntry& draw : data.draws)
 				{
 					const float4x4 wt = (float4x4)GetWT(draw->node);
-					ctx.SetGraphicsConstantValue(0, 16, wt);
+					ctx.SetGraphicsConstantValue(16, wt);
 
 					const auto& meshes = draw->meshes;
 					for(size_t I = 0; I < meshes.size(); I++)
@@ -1718,7 +1718,7 @@ namespace FlexKit
 				ctx.SetPipelineState(toneMap);
 				ctx.SetGraphicsDescriptorSet(0, heap1);
 				//ctx.SetGraphicsUnorderedAccessView(1, resources.UAV(data.temp1Buffer, ctx));
-				ctx.SetGraphicsConstantValue(2, 2, &XY, 0);
+				ctx.SetGraphicsConstantValue(2, &XY, 0);
 				ctx.SetScissorAndViewports({  resources.GetResource(data.outputTarget) });
 				ctx.SetRenderTargets({ resources.RenderTarget(data.outputTarget, ctx) }, false);
 				ctx.Draw(3, 0);

@@ -2173,6 +2173,16 @@ namespace dx_Internal
 	}
 
 
+
+	/************************************************************************************************/
+
+
+	void dxRenderSystem::WaitForPSO(PSOHandle handle, iAllocator& temp)
+	{
+		PipelineStates.GetPSOObject(handle)->WaitForLoad(temp);
+	}
+
+
 	/************************************************************************************************/
 
 
@@ -3107,7 +3117,7 @@ namespace dx_Internal
 					desc.Type                               = D3D12_INDIRECT_ARGUMENT_TYPE::D3D12_INDIRECT_ARGUMENT_TYPE_CONSTANT;
 					desc.Constant.DestOffsetIn32BitValues   = entries[itr].description.constantValue.destinationOffset;
 					desc.Constant.Num32BitValuesToSet       = entries[itr].description.constantValue.numValues;
-					desc.Constant.RootParameterIndex        = entries[itr].description.constantValue.rootParameterIdx;
+					desc.Constant.RootParameterIndex		= static_cast<const RootSignature*>(irootSignatureID)->GetIndex(0, RootSignature::SlotType::UINT);//entries[itr].description.constantValue.rootParameterIdx;
 
 					signatureEntries.push_back(desc);
 					layout.push_back(IndirectLayoutEntryType::RootDescriptorUINT);
@@ -3371,6 +3381,19 @@ namespace dx_Internal
 		    }).value_or(GetResourceDeviceFormat(resource));
 
 		PushTextureToDescHeap(*this, dxgiFormat, resource, pos, options.idx);
+	}
+
+
+	/************************************************************************************************/
+
+
+	void dxRenderSystem::CreateBufferView(ResourceHandle handle, DescHeapPOS pos)
+	{
+		PushSRVToDescHeap(
+		    this, 
+		    GetDeviceResource(handle).As<ID3D12Resource>(), 
+		    pos, 
+			GetResourceSize(handle), 1);
 	}
 
 
@@ -4100,7 +4123,7 @@ namespace dx_Internal
 				result->GetErrorBuffer(&errors);
 
 				auto errorString = (const char*)errors->GetBufferPointer();
-				auto formattedError = std::format("{}\nFailed to compiled shader!\nFile: {}\nPress Enter to try again\n", errorString, filePath.string().c_str());
+				auto formattedError = std::format("{}\nFailed to compiled shader!\nFile: {}\n Shader: {}\nPress Enter to try again\n", errorString, filePath.string().c_str(), shaderStr);
 				FK_LOG_ERROR(formattedError.c_str());
 
 				errors->Release();

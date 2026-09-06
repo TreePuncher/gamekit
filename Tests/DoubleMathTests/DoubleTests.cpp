@@ -211,14 +211,17 @@ int main()
 
     constexpr size_t sn = sizeof(n);
 
-    //auto res0 = Float4x42Double4x4Constructions();
-    //auto res1 = Double4x4Mul();
-    //auto res2 = DoubleFloat4x4Mul();
-    //auto res3 = CrossPrecisionDotProducts();
-    //auto res4 = CrossPrecisionAdd();
-    //auto res5 = CrossPrecisionMatrixMul();
-    //auto res6 = CrossPrecisionVectorMul();
-    //auto res7 = float4x4Inverse();
+
+    auto result = double3{ 1, 2, 3 }  + double3{ 4, 5, 6 } * double3{ 7, 8, 9 };
+
+    auto res0 = Float4x42Double4x4Constructions();
+    auto res1 = Double4x4Mul();
+    auto res2 = DoubleFloat4x4Mul();
+    auto res3 = CrossPrecisionDotProducts();
+    auto res4 = CrossPrecisionAdd();
+    auto res5 = CrossPrecisionMatrixMul();
+    auto res6 = CrossPrecisionVectorMul();
+    auto res7 = float4x4Inverse();
     auto res8 = double4x4Inverse();
 
     return 0;

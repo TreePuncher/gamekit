@@ -225,12 +225,12 @@ void GetWorldSpacePositionAndViewDir(float2 UV, float D, out float3 POS_WS, out 
 	uint     textureChannels;
 }
 
-[[fk::PushConstants(num=26)]] 
+[[fk::PushConstants(num=28)]] 
 {
 	float4x4	WT;
     float3		posHigh;
     float3		posLow;
-	float		LightCount;
+	uint		lightCount;
 	float		t;
 	uint2		WH;
 };

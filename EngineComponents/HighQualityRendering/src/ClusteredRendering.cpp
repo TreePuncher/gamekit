@@ -1834,13 +1834,17 @@ namespace FlexKit
 					resources.GetResource(shared.depthBufferTargetObject));
 
 				// Setup Constants
+				const uint2 WH = resources.GetTextureWH(shared.AlbedoTargetObject);
 				ctx.SetGraphicsConstantBufferView(0, cameraConstants);
-				ctx.SetGraphicsConstantValue(0, 4, ForwardDrawConstants{ 1, 1, { 800, 600 } }, 22);
+				ctx.SetGraphicsConstantValue(4, 
+				    ForwardDrawConstants{ 
+				            .LightCount = 1, 
+				            .t			= 0, 
+				            .WH			= WH }, 24);
 
 				ctx.BeginEvent_DEBUG("G-Buffer Pass");
 
 				//ctx.TimeStamp(timeStats, 0);
-
 				MaterialComponent& materials = MaterialComponent::GetComponent();
 
 				OcclusionQueries* currHistory = nullptr;
@@ -1895,9 +1899,9 @@ namespace FlexKit
 
 					float3 o = high + low;
 
-					ctx.SetGraphicsConstantValue(0, 16, &wtf);
-					ctx.SetGraphicsConstantValue(0, 3, &posDF.high, 16);
-					ctx.SetGraphicsConstantValue(0, 3, &posDF.low, 20);
+					ctx.SetGraphicsConstantValue(16, &wtf);
+					ctx.SetGraphicsConstantValue(3, &posDF.high, 16);
+					ctx.SetGraphicsConstantValue(3, &posDF.low, 20);
 
 					for (size_t J = 0; J < meshCount; J++)
 					{
@@ -1957,7 +1961,7 @@ namespace FlexKit
 
 				ctx.SetPredicate(false);
 				ctx.EndEvent_DEBUG();
-			
+				ctx.EndEvent_DEBUG();
 			};
 
         auto& passObject = frameGraph.AddPass(pass, setup, draw);
@@ -2001,8 +2005,10 @@ namespace FlexKit
 		auto draw =
 			[](iter_t begin, iter_t end, std::span<const BrushEntry> pvs, GBufferPass2& shared, FrameResources& resources, IDirectContext& ctx, iAllocator& allocator)
 			{
+				ctx.BeginEvent_DEBUG("G-Buffer Pass:2");
 				EXITSCOPE(
 					ctx.SetPredicate(false);
+				    ctx.EndEvent_DEBUG();
 				);
 
 				ResourceHandle predicates = resources.GetResource(shared.occlusionResults->pass2Predicates);
@@ -2018,8 +2024,7 @@ namespace FlexKit
 				};
 
 				constexpr size_t passBufferSize =
-					AlignedSize<Camera::ConstantBuffer>() +
-					AlignedSize<ForwardDrawConstants>();
+					AlignedSize<Camera::ConstantBuffer>();
 
 				auto passConstantBuffer = resources.ReserveCB(passBufferSize);
 				const auto cameraConstants = ConstantBufferDataSet{ GetCameraConstants(shared.pass1->camera), passConstantBuffer };
@@ -2048,10 +2053,14 @@ namespace FlexKit
 					resources.GetResource(shared.pass1->depthBufferTargetObject));
 
 				// Setup Constants
+				const uint2 WH = resources.GetTextureWH(shared.pass1->AlbedoTargetObject);
 				ctx.SetGraphicsConstantBufferView(0, cameraConstants);
-				ctx.SetGraphicsConstantValue(0, 4, ForwardDrawConstants{ 1, 1, { 800, 600 } }, 22);
+				ctx.SetGraphicsConstantValue(4,
+					ForwardDrawConstants{
+							.LightCount = 1,
+							.t			= 0,
+							.WH			= WH }, 24);
 
-				ctx.BeginEvent_DEBUG("G-Buffer Pass");
 
 				TriMesh* prevMesh = nullptr;
 				const TriMesh::LOD_Runtime* prevLOD = nullptr;
@@ -2079,9 +2088,9 @@ namespace FlexKit
 					const float4x4_GPU wtf	= (float4x4)ExtractScaleRotationMatrix(wt);
 					const DF posDF			= GetDF(pos);
 
-					ctx.SetGraphicsConstantValue(0, 16, &wtf);
-					ctx.SetGraphicsConstantValue(0, 3, &posDF.high, 16);
-					ctx.SetGraphicsConstantValue(0, 3, &posDF.low, 20);
+					ctx.SetGraphicsConstantValue(16, &wtf);
+					ctx.SetGraphicsConstantValue(3, &posDF.high, 16);
+					ctx.SetGraphicsConstantValue(3, &posDF.low, 20);
 
 					for (size_t J = 0; J < meshCount; J++)
 					{
@@ -2194,6 +2203,8 @@ namespace FlexKit
 				IDirectContext& ctx,
 				iAllocator& threadLocalAllocator)
 			{
+				ctx.BeginEvent_DEBUG("Occlusion Queries");
+
 				ctx.SetPredicate(false);
 
 				auto&					history		= data.occlusionHistory;
@@ -2240,7 +2251,7 @@ namespace FlexKit
 					const float3		mp		= aabb.MidPoint();
 					const float4x4_GPU	PVT		= (PV * TranslationMatrix(mp + (float3)(posW - camPOS)) * ScaleMatrix(span * 0.5f));
 
-					ctx.SetGraphicsConstantValue(0, 16, &PVT);
+					ctx.SetGraphicsConstantValue(16, &PVT);
 					ctx.SetPredicate(true, prev.occlusionResults, previousID, PredicateOp::NotEqualZero);
 					
 				    ctx.BeginQuery(query, queryID * 2 + 1);
@@ -2249,6 +2260,7 @@ namespace FlexKit
 				}
 
 				ctx.SetPredicate(false);
+				ctx.EndEvent_DEBUG();
 			};
 
 		auto& passResults = frameGraph.AddPass(pass, setupFN, drawFN);
@@ -2279,17 +2291,19 @@ namespace FlexKit
 			    },
 			    [&, history](const auto& staging, ResourceHandler& resources, IDirectContext& ctx, iAllocator& allocator)
 			    {
+					ctx.BeginEvent_DEBUG("Merge Occlusion Queries");
 				    const OcclusionQueries&	current = history->Current();
 				    const QueryHandle		query	= current.occlusionQueries;
 
 					ctx.ResolveQuery(query, 0, current.counter * 2, resources.GetResource(staging.tmp));
 					ctx.SetComputePipelineState(OCCLUSIONQUERYREDUCEPSO, allocator);
-					ctx.SetComputeConstantValue(0, 1, current.counter);
+					ctx.SetComputeConstantValue(1, current.counter);
 					ctx.SetComputeUnorderedAccessView(0, resources.UAV(staging.tmp, ctx, DeviceSyncPoint::Sync_Copy, Sync_Compute));
 					ctx.SetComputeUnorderedAccessView(1, resources.UAV(staging.occlusionResults, ctx, DeviceSyncPoint::Sync_Copy, Sync_Compute));
 
 					uint32_t x = (current.counter / 32) + (current.counter % 32 != 0);
 					ctx.Dispatch({ x, 1, 1 });
+					ctx.EndEvent_DEBUG();
 			    });
 
 
@@ -2758,6 +2772,7 @@ namespace FlexKit
 			{
 				static auto debugState = resources.GetPipelineState(DEBUG_GBuffer, allocator);
 
+				ctx.BeginEvent_DEBUG("Shade_Debug");
 				ctx.FlushBarriers(); // makes some warnings go away 
 				ctx.SetPipelineState(debugState);
 				ctx.SetRenderTargets({ renderTarget }, false);
@@ -2766,6 +2781,7 @@ namespace FlexKit
 				ctx.SetGraphicsDescriptorSet(1, depthTarget.GetView());
 
 				ctx.Draw(6);
+				ctx.EndEvent_DEBUG();
 			});
 	}
 

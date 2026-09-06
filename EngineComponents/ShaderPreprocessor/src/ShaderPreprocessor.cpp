@@ -975,12 +975,37 @@ namespace FlexKit
 		}
 		
 
-		static void StructuredBufferRoot(std::string_view id, uint32_t binding, std::string_view type, PreprocessorContext& ctx)
+		void StructuredBufferRoot(std::string_view id, uint32_t binding, std::string_view type, PreprocessorContext& ctx)
 		{
-			FK_ASSERT(false, "Unimplemented!");
+			auto& def = rootSignatures.back();
 
-			ctx.shader.replace(ctx.begin, ctx.end, "//Unimplemented!!");
-			ctx.shaderOffset = std::distance(ctx.shader.begin(), ctx.begin + sizeof(R"(//Unimplemented!!)"));
+			uint32_t space = 0xffffff00;
+
+			uint32_t rsbinding = 0;
+			for (auto& e : def.entries)
+				if (e == RootSignatureEntryTypes::SRV)
+					++rsbinding;
+
+			if (rsbinding != binding)
+			{
+				std::string errorLine = std::format("// Binding not available! Next Slot: {}", def.entries.size());
+				ctx.shader.replace(ctx.begin, ctx.end, errorLine);
+				ctx.shaderOffset = std::distance(ctx.shader.begin(), ctx.begin) + errorLine.size();
+				return;
+			}
+
+			def.entries.push_back(RootSignatureEntryTypes::SRV);
+			while (def.IsSpaceInUse(space))
+				space--;
+			def.entrySpace.push_back(space);
+			def.spacesInUse.push_back(space);
+			if (def.sections.size())
+				def.sections += ", ";
+			def.sections += std::format("SRV(t{}, space={})", rsbinding, space);
+
+			auto line = std::format("StructuredBuffer<{}> {} : register(t{}, space{});", type, id, rsbinding, space);
+			ctx.shader.replace(ctx.begin, ctx.end, line);
+			ctx.shaderOffset = std::distance(ctx.shader.begin(), ctx.begin) + line.size();
 		}
 
 

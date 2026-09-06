@@ -9,6 +9,7 @@
 #include <scn/scan.h>
 #include <scn/regex.h>
 #include <cctype>
+#include <print>
 
 using namespace FlexKit;
 using namespace std;
@@ -59,6 +60,7 @@ VOut VMain(VIN vin, uint vertexID : SV_VertexID)
 
 [[fk::AccelerationStructure(binding=0, set=2, id=AccelerationStructure)]]
 [[fk::Texture2DArray(id=Textures, offset=0, set=3, type=float4)]]
+[[fk::StructuredBuffer(id=vertexBuffer, binding=0, type=float4)]]
 
 [[fk::RootSignature(id=rootsig1)]]
 float4 PMain() : SV_Target
@@ -73,7 +75,12 @@ float4 PMain() : SV_Target
 
 )";
 
+
+    std::print("Input Shader: \n{}\n", exampleShader);
+
     auto preprocessResults = DXShaderProprocessor(exampleShader, SHADER_TYPE::Unknown);
+
+    std::print("Output Shader: \n{}\n", exampleShader);
 
     return true;
 }

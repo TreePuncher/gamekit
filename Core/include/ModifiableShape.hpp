@@ -63,10 +63,14 @@ struct ModifiableShape
     struct wVertex
     {
         FlexKit::float3 point;
+        FlexKit::float2 uv;
+        FlexKit::float3 color;
 
         void Serialize(auto& ar)
         {
             ar& point;
+            ar& uv;
+            ar& color;
         }
     };
 

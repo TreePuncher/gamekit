@@ -1572,21 +1572,30 @@ namespace FlexKit
 	class IndirectDrawDescription
 	{
 	public:
-		struct Constant
+		struct ConstantEntry
 		{
-			uint32_t rootParameterIdx;
 			uint32_t destinationOffset;
 			uint32_t numValues;
 		};
 
 		IndirectDrawDescription(IndirectLayoutEntryType IN_type = IndirectLayoutEntryType::UNKNOWN) : type{ IN_type } {}
-		IndirectDrawDescription(Constant IN_constant) : type{ IndirectLayoutEntryType::RootDescriptorUINT }, description{ IN_constant } {}
+		IndirectDrawDescription(ConstantEntry IN_constant) : type{ IndirectLayoutEntryType::RootDescriptorUINT }, description{ IN_constant } {}
+
+		static IndirectDrawDescription Constant(uint32_t offset, uint32_t numVals)
+		{
+			return IndirectDrawDescription{ ConstantEntry{ .destinationOffset = offset, .numValues = numVals } };
+		}
+
+		static IndirectDrawDescription Draw()
+		{
+			return IndirectDrawDescription{ IndirectLayoutEntryType::DrawCall };
+		}
 
 		IndirectLayoutEntryType type;
 
 		union
 		{
-			Constant constantValue;
+			ConstantEntry constantValue;
 		} description = {};
 	};
 
@@ -2530,12 +2539,12 @@ namespace FlexKit
 		virtual void SetDepthStencil			(ResourceHandle DS) IDIRECTCONTEXTDEBUGBODY;
 		virtual void SetInputPrimitive			(EInputPrimitive primitive) IDIRECTCONTEXTDEBUGBODY;
 
-		virtual void SetGraphicsConstantValue	(size_t idx, size_t valueCount, const void* data_ptr, size_t offset = 0) IDIRECTCONTEXTDEBUGBODY;
+		virtual void SetGraphicsConstantValue	(size_t valueCount, const void* data_ptr, size_t offset = 0) IDIRECTCONTEXTDEBUGBODY;
 		
 		template<typename TY>
-	            void SetGraphicsConstantValue	(size_t idx, size_t valueCount, TY&& data_ref, size_t offset = 0) requires(!std::is_pointer_v<TY>)
+	            void SetGraphicsConstantValue	(size_t valueCount, TY&& data_ref, size_t offset = 0) requires(!std::is_pointer_v<TY>)
 		{
-	        SetGraphicsConstantValue(idx, valueCount, (const void*)&data_ref, offset);
+	        SetGraphicsConstantValue(valueCount, (const void*)&data_ref, offset);
 		}
 
 		virtual void NullGraphicsConstantBufferView	(size_t idx) IDIRECTCONTEXTDEBUGBODY;
@@ -2559,12 +2568,12 @@ namespace FlexKit
 
 		virtual void SetComputeShaderResourceView	(size_t idx, ResourceHandle resource, size_t offset = 0) IDIRECTCONTEXTDEBUGBODY;
 		virtual void SetComputeUnorderedAccessView	(size_t idx, ResourceHandle resource, size_t offset = 0) IDIRECTCONTEXTDEBUGBODY;
-		virtual void SetComputeConstantValue		(size_t idx, size_t valueCount, const void* data_ptr, size_t offset = 0) IDIRECTCONTEXTDEBUGBODY;
+		virtual void SetComputeConstantValue		(size_t valueCount, const void* data_ptr, size_t offset = 0) IDIRECTCONTEXTDEBUGBODY;
 
 		template<typename TY>
-		void SetComputeConstantValue(size_t idx, size_t valueCount, TY&& data_ref, size_t offset = 0) requires(!std::is_pointer_v<TY>)
+		void SetComputeConstantValue(size_t valueCount, TY&& data_ref, size_t offset = 0) requires(!std::is_pointer_v<TY>)
 		{
-			SetComputeConstantValue(idx, valueCount, (const void*)&data_ref, offset);
+			SetComputeConstantValue(valueCount, (const void*)&data_ref, offset);
 		}
 
 		virtual void BeginQuery	(QueryHandle query, size_t idx) IDIRECTCONTEXTDEBUGBODY;
@@ -2918,6 +2927,7 @@ namespace FlexKit
 		virtual void													RegisterPSOLoader		(PSOHandle state, LOADSTATE_FN FN) = 0;
 		virtual void													LoadPSOIfRequired		(PSOHandle state) = 0;
 		virtual void													QueuePSOLoad			(PSOHandle state) = 0;
+		virtual void													WaitForPSO				(PSOHandle state, iAllocator& temp) = 0;
 
 		virtual const IPipelineState*									GetPSO					(PSOHandle state, iAllocator& temp) = 0;
 		virtual const IPipelineInterface* const 						GetPSORootSignature		(PSOHandle state) const = 0;
@@ -3051,7 +3061,8 @@ namespace FlexKit
 		[[nodiscard]] virtual ReadBackResourceHandle			CreateReadBackBuffer(const size_t bufferSize) = 0;
 		[[nodiscard]] virtual bool								CreatePipelineBuilder(std::byte* _ptr, size_t bufferSize, iAllocator& tempAllocator) = 0;
 		[[nodiscard]] virtual bool								CreatePipelineInterfaceBuilder(std::byte* _ptr, size_t bufferSize, iAllocator& tempAllocator) = 0;
-	                  virtual void								CreateTextureView(ResourceHandle, DescHeapPOS, ViewOptions options = {}) = 0;
+		virtual void											CreateTextureView(ResourceHandle, DescHeapPOS, ViewOptions options = {}) = 0;
+		virtual void											CreateBufferView(ResourceHandle, DescHeapPOS) = 0;
 					  virtual void								CreateDescriptorSet(std::byte*, size_t) = 0;
 					  virtual PoolAllocatorInterface*			CreatePoolAllocator(size_t IN_heapSize, size_t IN_blockSize, uint32_t IN_flags, iAllocator* IN_allocator) { return nullptr; }
 
