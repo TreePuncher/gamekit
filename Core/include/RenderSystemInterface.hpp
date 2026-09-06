@@ -1581,7 +1581,7 @@ namespace FlexKit
 		IndirectDrawDescription(IndirectLayoutEntryType IN_type = IndirectLayoutEntryType::UNKNOWN) : type{ IN_type } {}
 		IndirectDrawDescription(ConstantEntry IN_constant) : type{ IndirectLayoutEntryType::RootDescriptorUINT }, description{ IN_constant } {}
 
-		static IndirectDrawDescription Constant(uint32_t offset, uint32_t numVals)
+		static IndirectDrawDescription Constant(uint32_t numVals, uint32_t offset)
 		{
 			return IndirectDrawDescription{ ConstantEntry{ .destinationOffset = offset, .numValues = numVals } };
 		}
@@ -1590,6 +1590,12 @@ namespace FlexKit
 		{
 			return IndirectDrawDescription{ IndirectLayoutEntryType::DrawCall };
 		}
+
+		static IndirectDrawDescription Dispatch()
+		{
+			return IndirectDrawDescription{ IndirectLayoutEntryType::DispatchCall};
+		}
+
 
 		IndirectLayoutEntryType type;
 
@@ -2234,53 +2240,25 @@ namespace FlexKit
 		virtual operator bool() const noexcept { return false; }
 
 		        IIndirectLayout				(const IIndirectLayout& rhs) noexcept {}
-		virtual IIndirectLayout& operator =	(const IIndirectLayout& rhs) noexcept { return *this; }
+	    virtual IIndirectLayout& operator =	(const IIndirectLayout& rhs) noexcept { return (*this); }
 
-		virtual void Clone(struct IndirectLayout& lhs, const IIndirectLayout& rhs) const noexcept {}
+		virtual void Clone(std::byte*, const IIndirectLayout& rhs) const noexcept {}
 	};
 
-	struct IndirectLayout
+	struct IndirectLayout : NoMove
 	{
-		IndirectLayout() noexcept
-		{
-			new(internal) IIndirectLayout{};
-		}
+		IndirectLayout() noexcept;
 
+		~IndirectLayout() noexcept;
+		IndirectLayout(const IndirectLayout& rhs);
 
-		~IndirectLayout() noexcept
-		{
-			GetIMPL().~IIndirectLayout();
-		}
+		IndirectLayout& operator =	(const IndirectLayout& rhs) noexcept;
 
+		operator bool() const noexcept;
 
-		IndirectLayout(const IIndirectLayout& rhs)
-		{
-			rhs.Clone(*this, rhs);
-		}
+		IIndirectLayout& GetIMPL() noexcept;
 
-
-		IIndirectLayout& operator =	(const IIndirectLayout& rhs) noexcept
-		{
-			return GetIMPL() = rhs;
-		}
-
-
-		operator bool() const noexcept
-		{
-		    return GetIMPL();
-		}
-
-
-		IIndirectLayout& GetIMPL() noexcept
-		{
-			return *std::launder((IIndirectLayout*)internal);
-		}
-
-
-		const IIndirectLayout& GetIMPL() const noexcept
-		{
-			return *std::launder((const IIndirectLayout*)internal);
-		}
+		const IIndirectLayout& GetIMPL() const noexcept;
 
 		std::byte internal[64];
 	};

@@ -162,27 +162,18 @@ namespace FlexKit
 			
 		    while (!fItr.end())
 			{
-				constexpr uint amplifier = 4;
-
 				const uint64_t bisectorID = counter++;
-				const uint64_t heapID = (((1 << depth0) + bisectorID)) * amplifier;
+				const uint64_t heapID = (((1 << depth0) + bisectorID));
 
-				uint d = (log2(heapID) + (depthMax - depth0)) - depthMax;
-				uint64_t end = (heapID >> d);
-				uint64_t halfEdgeID = end - (1 << depth0);
+				bisectors.push_back(
+					Bisector{
+						.heapID = heapID,
+					});
 
-				for (uint32_t i = 0; i < amplifier; i++)
-				{
-					bisectors.push_back(
-					    Bisector{
-							.heapID = heapID + i,
-						});
-
-					neighbors.push_back(
-					    BisectorNeighbors{
-							.neighbor = { fItr->twin, fItr->next, fItr->prev }
-					    });
-				}
+				neighbors.push_back(
+					BisectorNeighbors{
+						.neighbor = { fItr->twin, fItr->next, fItr->prev }
+					});
 
 				indexBuffer.push_back(fItr->vertices[0]);
 				indexBuffer.push_back(fItr->vertices[1]);
@@ -191,13 +182,13 @@ namespace FlexKit
 			}
 		}
 
-		constexpr size_t size = sizeof(Bisector) * uint32_t(2 << 12);
+		constexpr size_t size = sizeof(Bisector) * uint32_t(1 << 14);
 		auto& renderSystem = IRenderSystem::GetInstance();
-		out.cbtBuffer.Initialize({ .maxDepth = 24 });
+		out.cbtBuffer.Initialize({ .maxDepth = 14 });
 
 		const size_t edgeByteSize = sizeof(HEEdge) * shape.wEdges.size();
 		const size_t vertexBufferByteSize	= sizeof(HalfEdgeVertex) * meshPoints.size();
-		out.bisectorBuffer	= renderSystem.CreateGPUResource(GPUResourceDesc::UAVResource(sizeof(Bisector) * uint32_t(2 << 22)));
+		out.bisectorBuffer	= renderSystem.CreateGPUResource(GPUResourceDesc::UAVResource(sizeof(Bisector) * uint32_t(1 << 14)));
 		out.heBuffer		= renderSystem.CreateGPUResource(GPUResourceDesc::StructuredResource(edgeByteSize));
 		out.vertexBuffer	= renderSystem.CreateGPUResource(GPUResourceDesc::StructuredResource(vertexBufferByteSize));
 		out.indexBuffer		= renderSystem.CreateGPUResource(GPUResourceDesc::StructuredResource(indexBuffer.ByteSize()));
@@ -230,6 +221,10 @@ namespace FlexKit
 
 		out.cbtBuffer.SumReduction();
 		out.biSectorCount = bisectors.size();
+
+		auto idx0 = out.cbtBuffer.DecodeNode(0);
+		auto idx1 = out.cbtBuffer.DecodeBitidx(1);
+		auto idx2 = out.cbtBuffer.GetHeapValue(0);
 
         return out;
     }

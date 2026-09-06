@@ -17,10 +17,9 @@ namespace dx_Internal
 		dxIndirectLayout(ID3D12CommandSignature* IN_signature, size_t IN_stride, Vector<IndirectDrawDescription>&& IN_Entries) noexcept :
 			signature	{ IN_signature },
 			stride		{ IN_stride },
-			entries		{ std::move(IN_Entries) } {
-		}
+			entries		{ std::move(IN_Entries) }{}
 
-		~dxIndirectLayout() noexcept
+		virtual ~dxIndirectLayout() noexcept
 		{
 			if (signature)
 				signature->Release();
@@ -33,6 +32,12 @@ namespace dx_Internal
 		{
 			if (signature)
 				signature->AddRef();
+		}
+
+		IIndirectLayout& operator =	(const IIndirectLayout& rhs) noexcept override
+		{
+			*this = static_cast<const dxIndirectLayout&>(rhs);
+		    return *this;
 		}
 
 		dxIndirectLayout& operator = (const dxIndirectLayout& rhs) noexcept
@@ -49,6 +54,13 @@ namespace dx_Internal
 
 			return (*this);
 		}
+
+		virtual void Clone(std::byte* buffer, const IIndirectLayout& rhs) const noexcept final
+		{
+			auto& rhs_impl = static_cast<const dxIndirectLayout&>(rhs);
+			auto out_ptr = new(buffer) dxIndirectLayout(*this);
+		}
+
 
 		operator bool() noexcept { return signature != nullptr; }
 

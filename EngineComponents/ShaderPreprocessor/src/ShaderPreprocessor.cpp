@@ -218,21 +218,12 @@ namespace FlexKit
 				continue;
 			}
 			
-			else if (auto res = scn::scan<std::string_view, uint32_t, std::string_view>(match, R"([[fk::UAVStructured(id={:/[[:alnum:]_]+(^,\s)?/n}, binding={}, type={:/[[:alnum:]_]+(^,\s)?/n})]])"); res)
+			else if (auto res = scn::scan<std::string_view, uint32_t, std::string_view>(match, R"([[fk::RWStructured(id={:/[[:alnum:]_]+(^,\s)?/n}, binding={}, type={:/[[:alnum:]_]+(^,\s)?/n})]])"); res)
 			{
 				ctx.shaderOffset = endres;
 
 				auto [id, binding, type] = res->values();
-				handler.UAVStructuredRoot(id, binding, type, ctx);
-
-				continue;
-			}
-			else if (auto res = scn::scan<uint32_t, uint32_t, std::string_view>(match, R"([[fk::StructuredRW(set={}, binding={}, type={})]])"); res)
-			{
-				ctx.shaderOffset = endres;
-
-				auto [set, binding, type] = res->values();
-				handler.Texture2D(set, binding, type, ctx);
+				handler.RWStructuredRoot(id, binding, type, ctx);
 
 				continue;
 			}
@@ -443,7 +434,7 @@ namespace FlexKit
 			ctx.shaderOffset = std::distance(ctx.shader.begin(), ctx.begin) + line.size();
 		}
 
-		static void UAVStructuredRoot(std::string_view id, uint32_t binding, std::string_view type, PreprocessorContext& ctx)
+		static void RWStructuredRoot(std::string_view id, uint32_t binding, std::string_view type, PreprocessorContext& ctx)
 		{
 			ctx.shader.replace(ctx.begin, ctx.end, "");
 			ctx.shaderOffset = std::distance(ctx.shader.begin(), ctx.begin);
@@ -665,8 +656,9 @@ namespace FlexKit
 			    definition.sections += rootSignatureSection;
 
 			    std::string line = std::format("cbuffer buffer_{0}_{1} : register(b{0}, space{1})", binding, entrySpace);
+				auto begin = std::distance(ctx.shader.begin(), ctx.begin);
 			    ctx.shader.replace(ctx.begin, ctx.end, line);
-			    ctx.shaderOffset = std::distance(ctx.shader.begin(), ctx.begin) + line.size();
+			    ctx.shaderOffset = begin + line.size();
 			}
 		}
 
@@ -711,7 +703,7 @@ namespace FlexKit
 			}
 		}
 
-		void UAVStructuredRoot(std::string_view id, uint32_t binding, std::string_view type, PreprocessorContext& ctx)
+		void RWStructuredRoot(std::string_view id, uint32_t binding, std::string_view type, PreprocessorContext& ctx)
 		{
 			if (rootSignatures.size() == 0)
 				return;
@@ -749,7 +741,7 @@ namespace FlexKit
 					entrySpace--;
 
 				definition.spacesInUse.push_back(entrySpace);
-				definition.entries.push_back(RootSignatureEntryTypes::CBV);
+				definition.entries.push_back(RootSignatureEntryTypes::UAV);
 				definition.entrySpace.push_back(entrySpace);
 
 				std::string rootSignatureSection = std::format("UAV(u{0}, space={1}, visibility=SHADER_VISIBILITY_ALL, flags = DATA_STATIC_WHILE_SET_AT_EXECUTE)", binding, entrySpace);

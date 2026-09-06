@@ -8,6 +8,51 @@
 
 namespace FlexKit
 {
+	IndirectLayout::IndirectLayout() noexcept
+	{
+		new(internal) IIndirectLayout{};
+	}
+
+
+	IndirectLayout::~IndirectLayout() noexcept
+	{
+		GetIMPL().~IIndirectLayout();
+	}
+
+
+	IndirectLayout::IndirectLayout(const IndirectLayout& rhs)
+	{
+		rhs.GetIMPL().Clone(internal, rhs.GetIMPL());
+	}
+
+
+	IndirectLayout& IndirectLayout::operator =	(const IndirectLayout& rhs) noexcept
+	{
+		GetIMPL().~IIndirectLayout();
+		rhs.GetIMPL().Clone(internal, rhs.GetIMPL());
+
+		return *this;
+	}
+
+
+	IndirectLayout::operator bool() const noexcept
+	{
+		return GetIMPL();
+	}
+
+
+	IIndirectLayout& IndirectLayout::GetIMPL() noexcept
+	{
+		return *std::launder((IIndirectLayout*)internal);
+	}
+
+
+	const IIndirectLayout& IndirectLayout::GetIMPL() const noexcept
+	{
+		return *std::launder((const IIndirectLayout*)internal);
+	}
+
+
 	PipelineInterfaceBuilder::PipelineInterfaceBuilder(iAllocator& allocator)
 	{
 		IRenderSystem::GetInstance().CreatePipelineInterfaceBuilder(internal, sizeof(internal), allocator);

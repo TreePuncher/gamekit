@@ -17,7 +17,32 @@ using namespace FlexKit;
 using namespace std::chrono_literals;
 
 
-constexpr PSOHandle DRAWHEMESHPSO = PSOHandle{ GetTypeGUID(DrawHEMESHPSO) };
+constexpr PSOHandle GETDISPATCARGSPSO       = PSOHandle{ GetTypeGUID(GETDISPATCARGSPSO) };
+constexpr PSOHandle RESETCOMMANDSSPSO       = PSOHandle{ GetTypeGUID(RESETCOMMANDSSPSO) };
+constexpr PSOHandle CLASSIFYBISECTORSPSO    = PSOHandle{ GetTypeGUID(CLASSIFYBISECTORSPSO) };
+constexpr PSOHandle DRAWHEMESHPSO           = PSOHandle{ GetTypeGUID(DrawHEMESHPSO) };
+
+
+LoadPipelineStateRes LoadDispatchArgs(IRenderSystem& renderSystem, iAllocator& allocator)
+{
+    return PipelineBuilder{ renderSystem, allocator }.
+        AddComputeShader("Setup", R"(assets\shaders\HE\Setup.hlsl)", { .enableDebug = true }).
+        Build(renderSystem, allocator);
+}
+
+LoadPipelineStateRes LoadClassifyUpdateHEMesh(IRenderSystem& renderSystem, iAllocator& allocator)
+{
+    return PipelineBuilder{ renderSystem, allocator }.
+        AddComputeShader("ClassifyMain", R"(assets\shaders\HE\ClassifyBisectors.hlsl)", { .enableDebug = true }).
+        Build(renderSystem, allocator);
+}
+
+LoadPipelineStateRes LoadResetUpdateHEMesh(IRenderSystem& renderSystem, iAllocator& allocator)
+{
+    return PipelineBuilder{ renderSystem, allocator }.
+        AddComputeShader("ResetCommands", R"(assets\shaders\HE\ClassifyBisectors.hlsl)", { .enableDebug = true }).
+        Build(renderSystem, allocator);
+}
 
 
 LoadPipelineStateRes LoadDrawHEMesh(IRenderSystem& renderSystem, iAllocator& allocator)
@@ -27,7 +52,7 @@ LoadPipelineStateRes LoadDrawHEMesh(IRenderSystem& renderSystem, iAllocator& all
         AddVertexShader("DrawHEVMain", R"(assets\shaders\HE\DebugDraw.hlsl)", { .enableDebug = true }).
         AddPixelShader("DrawHEPMain", R"(assets\shaders\HE\DebugDraw.hlsl)", { .enableDebug = true }).
         AddDepthStencilFormat(DeviceFormat::D32_FLOAT).
-        AddRasterizerState({.CullMode = ECullMode::NONE }).
+        AddRasterizerState({.CullMode = ECullMode::BACK }).
         AddRenderTargetState({  .targetCount = 1, 
                                 .targetFormats = {DeviceFormat::R16G16B16A16_FLOAT}}).
         Build(renderSystem, allocator);
@@ -55,7 +80,7 @@ struct TerrainRenderingState : ExampleState
         cameraObj               { &AllocateGameObject() },
         planetObj               { &AllocateGameObject() },
 
-        heMesh                  { LoadHalfEdgeMesh(R"(assets\marie.obj)", GetAllocator()) },
+        heMesh                  { LoadHalfEdgeMesh(R"(assets\TestCube.obj)", GetAllocator()) },
         runOnceQueue            { GetAllocator() }
     {
         const double offset = 0.0;
@@ -65,7 +90,7 @@ struct TerrainRenderingState : ExampleState
         auto& camera            = cameraObj->AddView<CameraView>();
         camera.SetCameraNode(cameraNode);
         camera.SetCameraAspectRatio(GetRenderWindow().GetAspectRatio());
-        cameraNodeView.TranslateWorld({ offset, offset + 1.2, 1 });
+        cameraNodeView.TranslateWorld({ offset, offset, 4 });
         activeCamera = camera;
 
         auto planetNode         = GetZeroedNode();
@@ -79,15 +104,26 @@ struct TerrainRenderingState : ExampleState
                 heMesh.cbtBuffer.Upload(frameGraph);
             });
             
+
+
+        GetRenderSystem().RegisterPSOLoader(GETDISPATCARGSPSO, LoadDispatchArgs);
+        GetRenderSystem().RegisterPSOLoader(RESETCOMMANDSSPSO, LoadResetUpdateHEMesh);
+        GetRenderSystem().RegisterPSOLoader(CLASSIFYBISECTORSPSO, LoadClassifyUpdateHEMesh);
         GetRenderSystem().RegisterPSOLoader(DRAWHEMESHPSO, LoadDrawHEMesh);
+        GetRenderSystem().QueuePSOLoad(GETDISPATCARGSPSO);
+        GetRenderSystem().QueuePSOLoad(RESETCOMMANDSSPSO);
+        GetRenderSystem().QueuePSOLoad(CLASSIFYBISECTORSPSO);
         GetRenderSystem().QueuePSOLoad(DRAWHEMESHPSO);
+        GetRenderSystem().WaitForPSO(GETDISPATCARGSPSO, GetTempAllocator());
+        GetRenderSystem().WaitForPSO(RESETCOMMANDSSPSO, GetTempAllocator());
+        GetRenderSystem().WaitForPSO(CLASSIFYBISECTORSPSO, GetTempAllocator());
         GetRenderSystem().WaitForPSO(DRAWHEMESHPSO, GetTempAllocator());
 
-        auto rootSignature = GetRenderSystem().GetPSORootSignature(DRAWHEMESHPSO);
+        auto rootSignature = GetRenderSystem().GetPSORootSignature(RESETCOMMANDSSPSO);
         indirectLayout = GetRenderSystem().CreateIndirectLayout(
                 {  
-                    IndirectDrawDescription::Constant(24, 1),
-                    IndirectDrawDescription::Draw()
+                    IndirectDrawDescription::Constant(1, 0),
+                    IndirectDrawDescription::Dispatch()
                 },
                 GetAllocator(), 
                 rootSignature);
@@ -156,16 +192,68 @@ struct TerrainRenderingState : ExampleState
         ClearDepthBuffer(frameGraph, depthBuffer.Get(), 1.0f);
         auto res = worldRender.DrawScene(dispatcher, frameGraph, sceneDesc, targets, GetAllocatorMT(), GetTempAllocatorMT());
 
+        UpdateHEMesh(frameGraph, transformUpdate);
         DrawHEMesh(frameGraph, transformUpdate);
 
         return nullptr;
     }
 
 
+
+    void UpdateHEMesh(FrameGraph& frameGraph, UpdateTask& transformupdate)
+    {
+        struct UpdateResources
+        {
+            FrameResourceHandle commandBuffer;
+            FrameResourceHandle indirectArgsBuffer;
+            FrameResourceHandle counters;
+        };
+        frameGraph.AddNode2(
+            [&](FrameGraphNodeBuilder& builder)
+            {
+                builder.AddDataDependency(transformupdate);
+                builder.NonPixelShaderResource(heMesh.bisectorBuffer);
+                builder.NonPixelShaderResource(heMesh.heBuffer);
+                builder.NonPixelShaderResource(heMesh.vertexBuffer);
+                builder.NonPixelShaderResource(heMesh.neighborBuffer);
+                builder.NonPixelShaderResource(heMesh.cbtBuffer.GetBuffer());
+                return UpdateResources{
+                    .commandBuffer      = builder.AcquireVirtualResource(GPUResourceDesc::UAVResource(MEGABYTE), DeviceAccessState::DASUAV),
+                    .indirectArgsBuffer = builder.AcquireVirtualResource(GPUResourceDesc::UAVResource(KILOBYTE), DeviceAccessState::DASUAV),
+                    .counters           = builder.AcquireVirtualResource(GPUResourceDesc::UAVResource(KILOBYTE), DeviceAccessState::DASUAV)
+                };
+            },
+            [&](UpdateResources updateResources, ResourceHandler& resources, IDirectContext& ctx, iAllocator& allocator)
+            {
+                ctx.BeginEvent_DEBUG("Setup Update");
+                ctx.DiscardResource(resources.UAV(updateResources.indirectArgsBuffer, ctx, Sync_None, Sync_Compute));
+                ctx.DiscardResource(resources.UAV(updateResources.commandBuffer, ctx, Sync_None, Sync_Compute));
+                ctx.SetComputePipelineState(GETDISPATCARGSPSO, allocator);
+                ctx.SetComputeUnorderedAccessView(0, resources.GetResource(updateResources.indirectArgsBuffer));
+                ctx.SetComputeShaderResourceView(0, heMesh.cbtBuffer.GetBuffer());
+                ctx.Dispatch({ 1, 1, 1 });
+
+                ctx.SetComputePipelineState(RESETCOMMANDSSPSO, allocator);
+                ctx.SetComputeUnorderedAccessView(0, resources.UAV(updateResources.commandBuffer, ctx));
+                ctx.SetComputeShaderResourceView(0, heMesh.bisectorBuffer);
+                ctx.SetComputeShaderResourceView(4, heMesh.cbtBuffer.GetBuffer());
+                ctx.SetComputeConstantValue(1, heMesh.depth0, 1);
+                ctx.SetComputeConstantValue(1, heMesh.depthMax, 2);
+                ctx.ExecuteIndirect(resources.IndirectArgs(updateResources.indirectArgsBuffer, ctx, Sync_Compute, Sync_ExecuteIndirect), indirectLayout);
+
+                ctx.AddUAVBarrier(resources.UAV(updateResources.commandBuffer, ctx), -1, DeviceLayout::Unknown, Sync_Compute, Sync_Compute);
+                ctx.SetComputePipelineState(CLASSIFYBISECTORSPSO, allocator);
+                ctx.ExecuteIndirect(resources.IndirectArgs(updateResources.indirectArgsBuffer, ctx, Sync_Compute, Sync_ExecuteIndirect), indirectLayout);
+
+                ctx.EndEvent_DEBUG();
+            });
+
+        heMesh.cbtBuffer.SumReduction_GPU(frameGraph);
+    }
+
+
     void DrawHEMesh(FrameGraph& frameGraph, UpdateTask& transformupdate)
     {
-        //heMesh.cbtBuffer.SumReduction_GPU(frameGraph);
-
         frameGraph.AddNode2(
             [&](FrameGraphNodeBuilder& builder)
             {
@@ -190,10 +278,8 @@ struct TerrainRenderingState : ExampleState
                 ctx.SetRenderTargets({ GetRenderWindow().GetBackBuffer() }, true, depthBuffer.Get());
                 ctx.SetGraphicsConstantBufferView(0, cbSet);
                 ctx.SetGraphicsShaderResourceView(0, heMesh.bisectorBuffer);
-                ctx.SetGraphicsShaderResourceView(1, heMesh.heBuffer);
-                ctx.SetGraphicsShaderResourceView(2, heMesh.vertexBuffer);
-                ctx.SetGraphicsShaderResourceView(3, heMesh.cbtBuffer.GetBuffer());
-                ctx.SetGraphicsShaderResourceView(4, heMesh.indexBuffer);
+                ctx.SetGraphicsShaderResourceView(1, heMesh.vertexBuffer);
+                ctx.SetGraphicsShaderResourceView(2, heMesh.indexBuffer);
                 ctx.SetGraphicsConstantValue(16, wt);
                 ctx.SetGraphicsConstantValue(1, heMesh.depth0, 16);
                 ctx.SetGraphicsConstantValue(1, heMesh.depthMax, 17);

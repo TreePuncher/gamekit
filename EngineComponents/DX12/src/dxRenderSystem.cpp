@@ -3057,8 +3057,6 @@ namespace dx_Internal
 
 	IndirectLayout dxRenderSystem::CreateIndirectLayout(static_vector<IndirectDrawDescription> entries, iAllocator* allocator, const IPipelineInterface* irootSignatureID)
 	{
-		ID3D12CommandSignature* signature = nullptr;
-		
 		Vector<IndirectDrawDescription>				layout{allocator};
 		static_vector<D3D12_INDIRECT_ARGUMENT_DESC> signatureEntries;
 
@@ -3117,7 +3115,7 @@ namespace dx_Internal
 					desc.Type                               = D3D12_INDIRECT_ARGUMENT_TYPE::D3D12_INDIRECT_ARGUMENT_TYPE_CONSTANT;
 					desc.Constant.DestOffsetIn32BitValues   = entries[itr].description.constantValue.destinationOffset;
 					desc.Constant.Num32BitValuesToSet       = entries[itr].description.constantValue.numValues;
-					desc.Constant.RootParameterIndex		= static_cast<const RootSignature*>(irootSignatureID)->GetIndex(0, RootSignature::SlotType::UINT);//entries[itr].description.constantValue.rootParameterIdx;
+					desc.Constant.RootParameterIndex		= static_cast<const RootSignature*>(irootSignatureID)->GetIndex(0, RootSignature::SlotType::UINT);
 
 					signatureEntries.push_back(desc);
 					layout.push_back(IndirectLayoutEntryType::RootDescriptorUINT);
@@ -3137,15 +3135,16 @@ namespace dx_Internal
 
 		auto rootSignatureID = static_cast<const RootSignature*>(irootSignatureID);
 
+		ID3D12CommandSignature* commandSignature = nullptr;
 		auto HR = pDevice->CreateCommandSignature(
 			&desc,
 			rootSignatureID ? *rootSignatureID : nullptr,
-			IID_PPV_ARGS(&signature));
+			IID_PPV_ARGS(&commandSignature));
 
 		CheckHR(HR, ASSERTONFAIL("FAILED TO CREATE CONSTANT BUFFER"));
 
 		IndirectLayout out;
-		new(out.internal) dxIndirectLayout{ signature, entryStride, std::move(layout) };
+		auto impl = new(out.internal) dxIndirectLayout{ commandSignature, entryStride, std::move(layout) };
 
 		return out;
 	}

@@ -28,10 +28,8 @@ struct HalfEdgeVertex
 };
 
 [[fk::StructuredBuffer(id=bisectors, binding=0, type=Bisector)]]
-[[fk::StructuredBuffer(id=halfedges, binding=1, type=HEEdge)]]
-[[fk::StructuredBuffer(id=vertexBuffer, binding=2, type=HalfEdgeVertex)]]
-[[fk::StructuredBuffer(id=cbt, binding=3, type=uint)]]
-[[fk::StructuredBuffer(id=indexes, binding=4, type=uint)]]
+[[fk::StructuredBuffer(id=vertexBuffer, binding=1, type=HalfEdgeVertex)]]
+[[fk::StructuredBuffer(id=indexes, binding=2, type=uint)]]
 
 [[fk::CBV(binding=0)]]
 {
@@ -65,7 +63,6 @@ struct HalfEdgeVertex
     float3		posHigh;
     float3		posLow;
     uint		bisectorCount;
-
 };
 
 float3 SubtractDemote(float3 lhs_low, float3 lhs_high, float3 rhs_low, float3 rhs_high)
@@ -92,13 +89,14 @@ VMain_out DrawHEVMain(uint ID : SV_VertexID)
 {
 	static float3 colors[] =
 	{
-		float3(1, 0, 0),
-	    float3(0, 1, 0),
-	    float3(0, 0, 1),
-	    float3(1, 1, 0),
-	    float3(0, 1, 1),
-	    float3(1, 1, 1),
-	    float3(1, 0, 1),
+		float3(.5, 0, 0),
+	    float3(0, .5, 0),
+	    float3(0, 0, .5),
+	    float3(.5, .5, 0),
+	    float3(0, .5, .5),
+	    float3(.5, .5, .5),
+	    float3(.5, 0, .5),
+	    float3(0.5, 0.25, 0.5),
 	};
 
 	static float3x3 m0 = 
@@ -118,27 +116,25 @@ VMain_out DrawHEVMain(uint ID : SV_VertexID)
 
 	uint64_t b = bisectors[ID / 3].heapID;
 
-#if 0
-	uint d	= log2(b);
-	uint t = d - MAXD;
-	uint64_t halfEdgeID = (b >> t) - (1 << MAXD);
-	uint64_t end = (b >> t);
-#else 
 	const uint		d			= (log2(b) + (depthMax - depth0)) - depthMax;
 	const uint64_t	end			= (b >> d);
 	const uint64_t	halfEdgeID	= end - (1 << depth0);
-#endif
 
 
 	uint i0 = indexes[(3 * halfEdgeID + 0)];
 	uint i1 = indexes[(3 * halfEdgeID + 1)];
 	uint i2 = indexes[(3 * halfEdgeID + 2)];
 
-	float3x3 m = 
-	    float3x3(
-			1, 0, 0, 
-			0, 1, 0, 
-			0, 0, 1);
+	float3x3 m =
+		(d & 0x01) == 0 ?
+            float3x3(
+			        1, 0, 0,
+			        0, 1, 0,
+			        0, 0, 1) :
+            float3x3(
+			        1, 0, 0,
+			        0, 0, 1,
+			        0, 1, 0);
 
 	uint64_t h = b;
 	while (h != end && h > 0)
@@ -159,14 +155,14 @@ VMain_out DrawHEVMain(uint ID : SV_VertexID)
 	const float3 posHigh	= float3(0, 0, 0);
 	const float3 posLow		= float3(0, 0, 0);
 
-	const float3 finalPos	= (posM[ID % 3]);
+	const float3 finalPos	= normalize(posM[ID % 3]);
 	//float3 o = SubtractDemote(posLow, posHigh, CameraPOSl, CameraPOSh);
 	const float3 POS_WS = mul(WT, float4(finalPos, 1));
 	const float3 POS_RS = float4(POS_WS - CameraPOSh, 1);
 
 	VMain_out OUT;
 	OUT.position = mul(PV, float4(POS_RS, 1));
-	OUT.color = colors[(ID / 3) % 7];
+	OUT.color = colors[(ID / 3) % 8];
 	return OUT;
 }
 

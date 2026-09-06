@@ -1305,7 +1305,7 @@ namespace dx_Internal
 			debugCommandList->AssertResourceState(deviceResource, D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
 #endif
 
-        const uint32_t  idx = CurrentComputeRootSig()->GetIndex(slot, RootSignature::SlotType::CBV);
+        const uint32_t  idx = CurrentComputeRootSig()->GetIndex(slot, RootSignature::SlotType::SRV);
 		if(resource != InvalidHandle)
 			DeviceContext->SetComputeRootShaderResourceView((UINT)idx, deviceResource->GetGPUVirtualAddress() + offset);
 		else
@@ -2238,11 +2238,14 @@ namespace dx_Internal
 	{
 		UpdateResourceStates();
 		auto& impl = dxIndirectLayout::GetImpl(layout);
+		auto r = renderSystem->GetDeviceResource(args).As<ID3D12Resource>();
+
+		auto res = r->GetGPUVirtualAddress();
 
 		DeviceContext->ExecuteIndirect(
 			impl.signature,
 			(UINT)Min(impl.entries.size(), executionCount),
-			renderSystem->GetDeviceResource(args).As<ID3D12Resource>(),
+			r,
 			(UINT)argumentBufferOffset,
 			nullptr, 
 			0);
