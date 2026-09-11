@@ -2400,7 +2400,7 @@ FLEXKITAPI void SetDebugName(ID3D12Object* Obj, const char* cstr, size_t size);
 	class dxMemoryPoolAllocator : public PoolAllocatorInterface
 	{
 	public:
-		dxMemoryPoolAllocator(size_t IN_heapSize, size_t IN_blockSize, uint32_t IN_flags, iAllocator* IN_allocator);
+		dxMemoryPoolAllocator(uint32_t IN_heapSize, uint32_t IN_blockSize, uint32_t IN_flags, iAllocator* IN_allocator);
 		dxMemoryPoolAllocator(const dxMemoryPoolAllocator& rhs)             = delete;
 		dxMemoryPoolAllocator& operator =(const dxMemoryPoolAllocator& rhs) = delete;
 
@@ -2430,11 +2430,11 @@ FLEXKITAPI void SetDebugName(ID3D12Object* Obj, const char* cstr, size_t size);
 
 		void Coalesce();
 
-		const uint32_t      flags;
-		size_t              blockCount;
-		size_t              blockSize;
+		uint32_t flags;
+		uint32_t blockCount;
+		uint32_t blockSize;
 
-		DeviceHeapHandle    heap;
+		DeviceHeapHandle    heap = InvalidHandle;
 
 		struct MemoryRange
 		{

@@ -68,7 +68,7 @@ namespace FlexKit
 
     BaseExampleState::~BaseExampleState()
     {
-		exampleState.release();
+		exampleState.reset();
 	    renderWindow->Release();
 
 	    GetRenderSystem().ReleaseVB(vBuffer);
@@ -183,9 +183,26 @@ namespace FlexKit
 
 		~ExampleApplication()
 		{
-			exampleState->exampleState.reset();
-			fkApp->PopState();
-			fkApp.reset();
+			if (fkApp)
+				Release();
+		}
+
+
+		void Release()
+		{
+			if (exampleState)
+			{
+				exampleState->objectPool.Visit(
+					[&](GameObject& gameObject)
+					{
+						exampleState->objectPool.Release(gameObject);
+					});
+
+				fkApp->PopState();
+				fkApp->Release();
+
+				exampleState = nullptr;
+			}
 		}
 
 		EngineMemory					memoryPools = CreateEngineMemory();
@@ -202,6 +219,7 @@ namespace FlexKit
 
 	void ReleaseExampleApplication()
 	{
+		app->Release();
 		app.reset();
 
 		int x = 0;
@@ -233,11 +251,6 @@ namespace FlexKit
 
 	ExampleState::~ExampleState()
     {
-		app->exampleState->objectPool.Visit(
-			[&](GameObject& gameObject)
-			{
-		        app->exampleState->objectPool.Release(gameObject);
-			});
     }
 
 	IRenderSystem& ExampleState::GetRenderSystem()

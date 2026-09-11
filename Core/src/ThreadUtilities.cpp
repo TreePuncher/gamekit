@@ -128,7 +128,12 @@ namespace FlexKit
 
 		while (true)
 		{
-			auto waitTime = std::chrono::microseconds{1};
+#ifdef X64
+			auto waitTime = 100;
+#else
+			auto waitTime = std::chrono::microseconds{ 1 };
+#endif
+			
 			
 			for(size_t I = 0; I < 10; I++)
 			{
@@ -147,11 +152,15 @@ namespace FlexKit
 
 					hasJob.store(false, std::memory_order_release);
 				}
-				//else if(I > 1) // Reduce thread contention a little
-				//{
-                //    std::this_thread::sleep_for(waitTime);
-				//	waitTime = 2 * waitTime;
-				//}
+				else if(I > 1) // Reduce thread contention a little
+				{
+#ifdef X64
+					_tpause(0x01, waitTime + __rdtsc());
+#else
+                    std::this_thread::sleep_for(waitTime);
+#endif
+					waitTime = 2 * waitTime;
+				}
 			}
 
 			Manager->WaitForWork();
@@ -364,10 +373,18 @@ namespace FlexKit
 	{
 		joined = true;
 
+#ifdef X64
+		uint64_t waitTime = 0;
+#endif
 		do
-		{	// TODO: Add some progressive sleeps to lower contention
+		{
 			if (!tasksInProgress.load(std::memory_order::acquire))
 				return OnEnd();
+
+#ifdef X64
+			_tpause(0x01, waitTime + __rdtsc());
+			waitTime = Min(200'000, waitTime * 2);
+#endif
 		} while (true);
 
 		if(tasksScheduled.load(std::memory_order::acquire) == 0)

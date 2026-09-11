@@ -135,7 +135,7 @@ namespace FlexKit
 		public Component<SceneNodeComponent, TransformComponentID>
 	{
 	public:
-		~SceneNodeComponent();
+		virtual ~SceneNodeComponent() final;
 		void FreeComponentView(void* _ptr) final;
 
 		NodeHandle CreateZeroedNode();

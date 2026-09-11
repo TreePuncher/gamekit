@@ -133,6 +133,8 @@ struct TerrainRenderingState : ExampleState
     {
         scene.ClearScene();
         ReleaseGameObject(*cameraObj);
+
+        cameraObj = nullptr;
     }
 
     UpdateTask* Update(EngineCore& core, UpdateDispatcher& dispatcher, double dt) override
@@ -236,6 +238,9 @@ struct TerrainRenderingState : ExampleState
                 ctx.SetComputePipelineState(RESETCOMMANDSSPSO, allocator);
                 ctx.SetComputeUnorderedAccessView(0, resources.UAV(updateResources.commandBuffer, ctx));
                 ctx.SetComputeShaderResourceView(0, heMesh.bisectorBuffer);
+                ctx.SetComputeShaderResourceView(1, heMesh.neighborBuffer);
+                ctx.SetComputeShaderResourceView(2, heMesh.vertexBuffer);
+                ctx.SetComputeShaderResourceView(3, heMesh.indexBuffer);
                 ctx.SetComputeShaderResourceView(4, heMesh.cbtBuffer.GetBuffer());
                 ctx.SetComputeConstantValue(1, heMesh.depth0, 1);
                 ctx.SetComputeConstantValue(1, heMesh.depthMax, 2);

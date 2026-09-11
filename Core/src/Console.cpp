@@ -45,15 +45,14 @@ namespace FlexKit
 
 
 
-	Console::Console(iAllocator* IN_allocator)
+	Console::Console(iAllocator* IN_allocator) : 
+		allocator			{ IN_allocator },
+		variables			{ IN_allocator },
+		functionTable		{ IN_allocator },
+		builtInIdentifiers	{ IN_allocator },
+		consoleUInts		{ IN_allocator }
 	{
-		lines.clear();
-		allocator					 = IN_allocator;
 		inputBufferSize              = 0;
-		variables.Allocator          = allocator;
-		functionTable.Allocator      = allocator;
-		builtInIdentifiers.Allocator = allocator;
-		consoleUInts.Allocator		 = allocator;
 
 		AddFunction({ "PrintVar",		PrintVar,		nullptr, 1, { ConsoleVariableType::CONSOLE_STRING } });
 		AddFunction({ "ListVars",		ListVars,		nullptr, 0, {} });
@@ -65,8 +64,8 @@ namespace FlexKit
 		AddStringVar("Version", "Pre-Alpha 0.0.0.3");
 		AddStringVar("BuildDate", __DATE__);
 
-		PrintLine("Type ListFunctions() for a list of Commands\n",	allocator);
-		PrintLine("Up and Down Keys to go through history\n",		allocator);
+		PrintLine("Type ListFunctions() for a list of Commands\n");
+		PrintLine("Up and Down Keys to go through history\n");
 
 		::memset(inputBuffer, '\0', sizeof(inputBuffer));
 	}

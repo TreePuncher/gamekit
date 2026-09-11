@@ -927,7 +927,7 @@ namespace FlexKit
 				Allocator->_aligned_free(A);
 
 			A			= internalBuffer.GetBuffer();
-			//Allocator	= nullptr;
+			Allocator	= nullptr;
 			Max			= (TYSize)internalBuffer.size();
 			Size		= 0;
 		}

@@ -778,7 +778,6 @@ namespace FlexKit
 
 	void WorldRender::Release()
 	{
-		
 		UAVPool->Release();
 	    RTPool->Release();
 		UAVTexturePool->Release();

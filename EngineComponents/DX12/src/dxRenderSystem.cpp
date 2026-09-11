@@ -1447,7 +1447,16 @@ namespace dx_Internal
 
 	void HeapTable::ReleaseHeap(DeviceHeapHandle heap)
 	{
-		const auto idx = handles[heap];
+		if (heap == InvalidHandle)
+			return;
+
+		const uint32_t idx = handles[heap];
+		if (idx == 0xFFFFFFFF)
+		{
+			FK_LOG_ERROR("DX: Double freeing Heap! %u", heap.to_uint());
+			return;
+		}
+
 		heaps[idx].Release();
 
 		auto localLock = std::scoped_lock{ m };
@@ -1455,8 +1464,8 @@ namespace dx_Internal
 
 		if (heaps.size() > 1)
 		{
-			heaps[idx] = heaps.back();
-			handles[heaps[idx].handle] = idx;
+			auto& heap = (heaps[idx] = heaps.back());
+			handles[heap.handle] = idx;
 		}
 
 		heaps.pop_back();
@@ -7574,7 +7583,7 @@ namespace dx_Internal
 	/************************************************************************************************/
 
 
-	dxMemoryPoolAllocator::dxMemoryPoolAllocator(size_t IN_heapSize, size_t IN_blockSize, uint32_t IN_flags, iAllocator* IN_allocator) :
+	dxMemoryPoolAllocator::dxMemoryPoolAllocator(uint32_t IN_heapSize, uint32_t IN_blockSize, uint32_t IN_flags, iAllocator* IN_allocator) :
 		blockCount		{ IN_heapSize / IN_blockSize },
 		blockSize		{ IN_blockSize },
 		allocator		{ IN_allocator },
@@ -7594,7 +7603,8 @@ namespace dx_Internal
 
 	dxMemoryPoolAllocator::~dxMemoryPoolAllocator()
 	{
-		dxRenderSystem::_GetInstance().ReleaseHeap(heap);
+		if (heap)
+		    dxRenderSystem::_GetInstance().ReleaseHeap(heap);
 	}
 
 
@@ -7953,6 +7963,7 @@ namespace dx_Internal
 		m.lock();
 
 		dxRenderSystem::GetInstance().ReleaseHeap(heap);
+		heap = InvalidHandle;
 
 		freeRanges.Release();
 		allocations.Release();

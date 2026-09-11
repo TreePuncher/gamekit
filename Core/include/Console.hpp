@@ -164,41 +164,45 @@ namespace FlexKit
 
 	struct ConsoleLine
 	{
-		ConsoleLine(const char* str = nullptr, iAllocator* memory = nullptr) : Str(str), Memory(memory)
-		{}
+		ConsoleLine(const char* str = nullptr, iAllocator* IN_allocator = nullptr) : 
+			Str{ str },
+			allocator{ IN_allocator }
+		{
+		    
+		}
 
 		~ConsoleLine()
 		{
-			if (Memory)
-				Memory->free((void*)Str);
+			if (allocator)
+				allocator->free((void*)Str);
 
-			Memory	= nullptr;
-			Str		= nullptr;
+			allocator	= nullptr;
+			Str			= nullptr;
 		}
 
 		ConsoleLine(ConsoleLine&& rhs)
 		{
-			Memory	= rhs.Memory;
-			Str		= rhs.Str;
+			allocator	= rhs.allocator;
+			Str			= rhs.Str;
 
 			rhs.Str		= nullptr;
-			rhs.Memory	= nullptr;
+			rhs.allocator = nullptr;
 		}
 
 		ConsoleLine& operator = (ConsoleLine&& rhs)
 		{
-			Memory		= rhs.Memory;
+			allocator	= rhs.allocator;
 			Str			= rhs.Str;
 
-			rhs.Str		= nullptr;
-			rhs.Memory	= nullptr;
+			rhs.Str			= nullptr;
+			rhs.allocator	= nullptr;
 
 			return *this;
 		}
 
 		const char* Str;
 		float4		color = float4{ 1, 1, 1, 1 };
-		iAllocator*	Memory;
+		iAllocator* allocator;
 
 		operator const char* (){ return Str; }
 	};

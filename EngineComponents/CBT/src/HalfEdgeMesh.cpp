@@ -222,10 +222,6 @@ namespace FlexKit
 		out.cbtBuffer.SumReduction();
 		out.biSectorCount = bisectors.size();
 
-		auto idx0 = out.cbtBuffer.DecodeNode(0);
-		auto idx1 = out.cbtBuffer.DecodeBitidx(1);
-		auto idx2 = out.cbtBuffer.GetHeapValue(0);
-
         return out;
     }
     

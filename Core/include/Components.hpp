@@ -192,7 +192,7 @@ namespace FlexKit
 		}
 
 
-		~Component()
+		virtual ~Component() override
 		{
 			ComponentBase::RemoveComponent(*static_cast<ComponentBase*>(this));
 			component = nullptr;
@@ -744,7 +744,7 @@ namespace FlexKit
 			elements		{  allocator },
 			handles			{  allocator } {}
 
-		~BasicComponent_t()
+		virtual ~BasicComponent_t() override
 		{
 			elements.Release();
 		}

@@ -61,7 +61,7 @@ struct HalfEdgeVertex
 void ResetCommands(uint3 XYZ : SV_DispatchThreadID)
 {
 	if (XYZ.x < bisectorCount)
-		action[XYZ.x] = NONE;
+		action[XYZ.x] = 0;
 }
 
 [[fk::RootSignature(id=rootsig1)]]
@@ -70,14 +70,34 @@ void ClassifyMain(uint3 XYZ : SV_DispatchThreadID)
 {
 	if (XYZ.x < bisectorCount)
 	{
-		uint32_t id = DecodeBitIdx(cbt, depthMax, XYZ.x);
+		uint32_t id = DecodeBitIdx(cbt, 14, XYZ.x);
 		uint64_t b	= bisectors[id];
 
 		const uint d = (log2(b) + (depthMax - depth0)) - depthMax;
 		const uint64_t end = (b >> d);
-		const uint64_t halfEdgeID = end - (1 << depth0);
+		const uint64_t bisectorID = end - (1 << depth0);
+		
+		
+		if (d < 3)
+		{
+			const uint twin = neighbors[id].x;
 
-		if(d < 3)
-			action[id] = SPLIT;
+			if (twin != 0xffffffff)
+			{
+				uint3 twinNeighbor = neighbors[twin];
+				if (twinNeighbor.x == bisectorID)
+					InterlockedOr(action[twin], 0x1);
+				else if (twinNeighbor.y == bisectorID)
+					InterlockedOr(action[twin], 0x3);
+				else if (twinNeighbor.z == bisectorID)
+					InterlockedOr(action[twin], 0x5);
+			}
+		}
 	}
+}
+
+[[fk::RootSignature(id = rootsig1)]]
+[numThreads(32, 1, 1)]
+void Allocate(uint3 XYZ : SV_DispatchThreadID)
+{
 }
