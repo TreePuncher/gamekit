@@ -47,6 +47,7 @@ namespace FlexKit
 	{
 		uint2 WH = { 800, 600 };
 		const char* windowName = "Example";
+		bool debugMode = false;
 	};
 
     void	InitiateExampleFramework(const ExampleDescription&);

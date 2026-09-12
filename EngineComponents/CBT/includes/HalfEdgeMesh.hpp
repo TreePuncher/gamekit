@@ -58,7 +58,8 @@ namespace FlexKit
     struct HalfEdgeMesh : NoCopy
     {
         HalfEdgeMesh(iAllocator& allocator);
-        
+		~HalfEdgeMesh();
+
         HalfEdgeMesh(HalfEdgeMesh&& rhs) noexcept;
         HalfEdgeMesh& operator = (HalfEdgeMesh&& rhs) noexcept;
 
@@ -72,6 +73,8 @@ namespace FlexKit
 		ResourceHandle  vertexBuffer;
 		ResourceHandle  indexBuffer;
 		ResourceHandle  neighborBuffer;
+
+		DescriptorRange	descriptorSet;
     };
 
     HalfEdgeMesh LoadHalfEdgeMesh(const std::filesystem::path& path, iAllocator&);

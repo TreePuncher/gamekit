@@ -3408,6 +3408,21 @@ namespace dx_Internal
 	/************************************************************************************************/
 
 
+	void dxRenderSystem::CreateRWByteBufferView(ResourceHandle handle, DescHeapPOS pos, uint32_t stride)
+	{
+		PushUAVByteBufferToDescHeap(
+			this,
+			GetDeviceResource(handle).As<ID3D12Resource>(),
+			GetResourceSize(handle),
+			0, 
+			stride,
+			pos);
+	}
+
+
+	/************************************************************************************************/
+
+
 	IVertexBufferSet& CreateVertexBufferSet()
 	{
 		FK_LOG_ERROR("DX: CreateVertexBufferSet unimplemented!");
@@ -7433,6 +7448,26 @@ namespace dx_Internal
 		UAVDesc.Texture1D.MipSlice          = 0;
 
 		RS->pDevice->CreateUnorderedAccessView(resource, nullptr, &UAVDesc, D3D12_CPU_DESCRIPTOR_HANDLE{ POS.V1 });
+
+		return IncrementHeapPOS(POS, RS->DescriptorCBVSRVUAVSize, 1);
+	}
+
+
+	/************************************************************************************************/
+	
+    
+    DescHeapPOS PushUAVByteBufferToDescHeap(dxRenderSystem* RS, ID3D12Resource* resource, size_t byteSize, size_t byteOffset, uint32_t stride, DescHeapPOS POS)
+	{
+		D3D12_UNORDERED_ACCESS_VIEW_DESC UAVDesc;
+		UAVDesc.Format									= DXGI_FORMAT_UNKNOWN;
+		UAVDesc.ViewDimension							= D3D12_UAV_DIMENSION_BUFFER_BYTE_OFFSET;
+		UAVDesc.BufferByteOffset.CounterOffsetInBytes	= 0;
+		UAVDesc.BufferByteOffset.Flags					= D3D12_BUFFER_UAV_FLAG_RAW;
+		UAVDesc.BufferByteOffset.Size					= byteSize;
+		UAVDesc.BufferByteOffset.Offset					= byteOffset;
+		UAVDesc.BufferByteOffset.StructureByteStride	= stride;
+
+		auto res = RS->pDevice15->TryCreateUnorderedAccessView(resource, nullptr, &UAVDesc, D3D12_CPU_DESCRIPTOR_HANDLE{ POS.V1 });
 
 		return IncrementHeapPOS(POS, RS->DescriptorCBVSRVUAVSize, 1);
 	}

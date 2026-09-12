@@ -227,6 +227,15 @@ namespace FlexKit
 
 				continue;
 			}
+			else if (auto res = scn::scan<std::string_view, uint32_t, uint32_t, std::string_view>(match, R"([[fk::RWStructured(id={:/[[:alnum:]_]+(^,\s)?/n}, binding={}, set={}, type={:/[[:alnum:]_]+(^,\s)?/n})]])"); res)
+			{
+				ctx.shaderOffset = endres;
+
+				auto [id, binding, set, type] = res->values();
+				handler.RWStructuredSet(id, binding, set, type, ctx);
+
+				continue;
+			}
 			else if (auto res = scn::scan<uint32_t, uint32_t, std::string_view>(match, R"([[fk::RWTexture2D(set={}, binding={}, type={})]])"); res)
 			{
 				ctx.shaderOffset = endres;
@@ -259,6 +268,15 @@ namespace FlexKit
 				ctx.shaderOffset = endres;
 
 				auto [id, set, binding, type] = res->values();
+				handler.StructuredBuffer(id, set, binding, type, ctx);
+
+				continue;
+			}
+			else if (auto res = scn::scan<std::string_view, uint32_t, uint32_t, std::string_view>(match, R"([[fk::StructuredBuffer(id={:/[[:alnum:]_]+(^,\s)?/n}, binding={}, set={}, type={:/[[:alnum:]_]+(^,\s)?/n})]])"); res)
+			{
+				ctx.shaderOffset = endres;
+
+				auto [id, binding, set, type] = res->values();
 				handler.StructuredBuffer(id, set, binding, type, ctx);
 
 				continue;
@@ -499,6 +517,14 @@ namespace FlexKit
 		}
 
 		static void StructuredBufferRoot(std::string_view id, uint32_t binding, std::string_view type, PreprocessorContext& ctx)
+		{
+			FK_ASSERT(false, "Unimplemented!");
+
+			ctx.shader.replace(ctx.begin, ctx.end, "//Unimplemented!!");
+			ctx.shaderOffset = std::distance(ctx.shader.begin(), ctx.begin + sizeof(R"(//Unimplemented!!)"));
+		}
+
+		static void RWStructuredSet(std::string_view id, uint32_t binding, uint32_t set, std::string_view type, PreprocessorContext& ctx)
 		{
 			FK_ASSERT(false, "Unimplemented!");
 
@@ -749,6 +775,46 @@ namespace FlexKit
 					definition.sections += ", ";
 
 				definition.sections += rootSignatureSection;
+
+				std::string line = std::format("RWStructuredBuffer<{2}> {3} : register(u{0}, space{1});", binding, entrySpace, type, id);
+				ctx.shader.replace(ctx.begin, ctx.end, line);
+				ctx.shaderOffset = std::distance(ctx.shader.begin(), ctx.begin) + line.size();
+			}
+		}
+
+		void RWStructuredSet(std::string_view id, uint32_t binding, uint32_t set, std::string_view type, PreprocessorContext& ctx)
+		{
+			if (rootSignatures.size() == 0)
+				return;
+
+			RootSignatureDefinition& definition = rootSignatures.back();
+
+			auto checkBindingSet = [&]() -> uint32_t
+				{
+					uint32_t idx = 0;
+					for (auto [i, entry] : enumerate(definition.entries))
+					{
+						if (entry == RootSignatureEntryTypes::DescriptorHeap)
+						{
+							if (set == idx)
+								return i;
+
+							idx++;
+						}
+					}
+
+					return 0xffffffff;
+				};
+
+			if (auto res = checkBindingSet(); res == 0xffffffff)
+			{
+				std::string_view error = "//Root signature binding/set not valid!";
+				ctx.shader.replace(ctx.begin, ctx.end, error);
+				ctx.shaderOffset = std::distance(ctx.shader.begin(), ctx.begin) + error.size();
+			}
+			else
+			{
+				uint32_t entrySpace =definition.entrySpace[res];
 
 				std::string line = std::format("RWStructuredBuffer<{2}> {3} : register(u{0}, space{1});", binding, entrySpace, type, id);
 				ctx.shader.replace(ctx.begin, ctx.end, line);

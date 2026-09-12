@@ -206,6 +206,31 @@ uint32_t DecodeBitIdx(in TY cbt, in uint32_t maxDepth, int32_t idx)
 
 /************************************************************************************************/
 
+template<typename TY>
+uint32_t DecodeIthZeroBitID(TY CBTBuffer, in uint32_t maxDepth, uint idx)
+{
+	const uint end = 1u << maxDepth;
+	uint bitID = 1;
+	uint c = 1u << (maxDepth - 1);
+	while (bitID < end)
+	{
+		bitID = bitID * 2;
+		const uint nodeValue = GetHeapValue(CBTBuffer, maxDepth, bitID);
+		if (idx >= c - nodeValue)
+		{
+			idx = idx - (c - nodeValue);
+			bitID = bitID + 1;
+		}
+
+		c = c / 2;
+	}
+
+	return bitID - (1 << maxDepth);
+}
+
+
+/************************************************************************************************/
+
 
 bool GetBitValue(in uint heapID, in uint bitID)
 {

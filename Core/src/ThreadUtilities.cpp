@@ -11,27 +11,27 @@ namespace FlexKit
 	thread_local CircularStealingQueue<iWork*>* localWorkQueue  = nullptr;
 	thread_local _WorkerThread*                 _localThread    = nullptr;
 	thread_local iAllocator*                    _localAllocator = nullptr;
+	constexpr uint64_t initialWait = 10;
 
-
-	FLEXKITAPI void PushToLocalQueue(iWork& work)
+	void PushToLocalQueue(iWork& work)
 	{
 		localWorkQueue->push_back(&work);
 	}
 
 
-	FLEXKITAPI CircularStealingQueue<iWork*>& _GetThreadLocalQueue()
+	CircularStealingQueue<iWork*>& _GetThreadLocalQueue()
 	{
 		return *localWorkQueue;
 	}
 
 
-	FLEXKITAPI void _SetThreadLocalQueue(CircularStealingQueue<iWork*>& localQueue)
+	void _SetThreadLocalQueue(CircularStealingQueue<iWork*>& localQueue)
 	{
 		localWorkQueue = &localQueue;
 	}
 
 
-	FLEXKITAPI _WorkerThread& GetLocalThread()
+	_WorkerThread& GetLocalThread()
 	{
 		return *_localThread;
 	}
@@ -40,7 +40,7 @@ namespace FlexKit
 	/************************************************************************************************/
 
 
-	FLEXKITAPI void RunTask(iWork& work)
+	void RunTask(iWork& work)
 	{
 		std::unique_ptr<StackAllocator> allocator;
 
@@ -129,9 +129,9 @@ namespace FlexKit
 		while (true)
 		{
 #ifdef X64
-			auto waitTime = 100;
+			uint64_t waitTime = initialWait;
 #else
-			auto waitTime = std::chrono::microseconds{ 1 };
+			auto waitTime = std::chrono::nanoseconds{ 10 };
 #endif
 			
 			
@@ -155,7 +155,10 @@ namespace FlexKit
 				else if(I > 1) // Reduce thread contention a little
 				{
 #ifdef X64
-					_tpause(0x01, waitTime + __rdtsc());
+					if (waitTime < 1000)
+					    _tpause(0x01, waitTime + __rdtsc());
+					else
+						_tpause(0x00, waitTime + __rdtsc());
 #else
                     std::this_thread::sleep_for(waitTime);
 #endif
@@ -374,7 +377,7 @@ namespace FlexKit
 		joined = true;
 
 #ifdef X64
-		uint64_t waitTime = 0;
+		uint64_t waitTime = initialWait;
 #endif
 		do
 		{
@@ -382,8 +385,11 @@ namespace FlexKit
 				return OnEnd();
 
 #ifdef X64
-			_tpause(0x01, waitTime + __rdtsc());
-			waitTime = Min(200'000, waitTime * 2);
+			if (waitTime > 1000)
+				_tpause(0x00, waitTime + __rdtsc());
+			else
+			    _tpause(0x01, waitTime + __rdtsc());
+			waitTime = Min(20'000, waitTime * 2);
 #endif
 		} while (true);
 
@@ -405,13 +411,29 @@ namespace FlexKit
 		if (!tasksInProgress.load(std::memory_order::acquire))
 			return;
 
+#ifdef X64
+		constexpr uint64_t initialWait = 10;
+		uint64_t waitTime = initialWait;
+#endif
 		do
-		{	// TODO: Add some progressive sleeps to lower contention
+		{	
 			if (!tasksInProgress.load(std::memory_order::acquire))
 				break;
 
-			for(auto work = threads.FindWork(); work; work = threads.FindWork())
+			for (auto work = threads.FindWork(); work; work = threads.FindWork())
+			{
 				RunTask(*work);
+				waitTime = initialWait;
+			}
+
+#ifdef X64
+			if (waitTime > 1000)
+				_tpause(0x00, waitTime + __rdtsc());
+			else
+				_tpause(0x01, waitTime + __rdtsc());
+
+			waitTime = Min(20'000, waitTime * 2);
+#endif
 		} while (true);
 
 		OnEnd();

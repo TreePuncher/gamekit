@@ -784,6 +784,14 @@ namespace FlexKit
 
 		if(clusterBuffer != InvalidHandle)
 			renderSystem.ReleaseResource(clusterBuffer);
+
+		for (auto& buffer : readBackBuffers)
+		    renderSystem.ReleaseReadBack(buffer);
+
+		readBackBuffers.clear();
+		readBackBuffers.clear();
+
+		renderSystem.ReleaseReadBack(timingReadBack);
 	}
 
 

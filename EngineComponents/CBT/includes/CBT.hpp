@@ -84,6 +84,7 @@ namespace FlexKit
 		uint64_t GetHeapValue(uint32_t heapIdx) const noexcept;
 		uint32_t DecodeNode(int32_t leafID)		const noexcept;
 		uint32_t DecodeBitidx(int32_t idx)		const noexcept;
+		uint32_t DecodeIthZeroBitID(uint32_t idx) const noexcept;
 
 		void		SetBit(uint64_t idx, bool b) noexcept;
 		uint64_t	GetBit(uint64_t idx, bool b) const noexcept;

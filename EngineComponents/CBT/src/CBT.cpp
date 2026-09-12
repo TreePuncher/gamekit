@@ -208,6 +208,31 @@ namespace FlexKit
 	/************************************************************************************************/
 
 
+	uint32_t CBTBuffer::DecodeIthZeroBitID(uint32_t idx) const noexcept
+	{
+		const uint32_t end = 1u << maxDepth;
+		uint32_t bitID = 1;
+		uint32_t c = 1u << (maxDepth - 1);
+		while (bitID < end)
+		{
+			bitID = bitID * 2;
+			const uint32_t nodeValue = GetHeapValue(bitID);
+			if (idx >=  c - nodeValue)
+			{
+				idx = idx - (c - nodeValue);
+				bitID = bitID + 1;
+			}
+
+			c = c / 2;
+		}
+
+		return bitID - (1 << maxDepth);
+	}
+
+
+	/************************************************************************************************/
+
+
 	void CBTBuffer::SetBit(uint64_t idx, bool b) noexcept
 	{
 		const uint64_t bitIdx		= GetBitOffset(ipow(2, maxDepth) + idx);

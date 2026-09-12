@@ -2087,6 +2087,7 @@ FLEXKITAPI void SetDebugName(ID3D12Object* Obj, const char* cstr, size_t size);
 		[[nodiscard]] virtual ReadBackResourceHandle	CreateReadBackBuffer(const size_t bufferSize);
 		              virtual void						CreateTextureView(ResourceHandle, DescHeapPOS, ViewOptions options = {}) final;
 					  virtual void						CreateBufferView(ResourceHandle, DescHeapPOS) final;
+					  virtual void						CreateRWByteBufferView(ResourceHandle, DescHeapPOS, uint32_t stride) final;
 
 		virtual SubAllocation		ReserveConstantBuffer(ConstantBufferHandle CB, size_t reserveSize)	noexcept final;
 		virtual SubAllocation		ReserveVertexBuffer(VertexBufferHandle CB, size_t reserveSize)		noexcept final;
@@ -2299,7 +2300,7 @@ FLEXKITAPI void SetDebugName(ID3D12Object* Obj, const char* cstr, size_t size);
 			{
 #ifdef _DEBUG
 				std::string msg = std::format("DX: freeing root signature! {}", (uint64_t)_ptr);
-				FK_LOG_INFO(msg.c_str());
+				FK_LOG_9(msg.c_str());
 #endif
 				_ptr->Release();
 			};
@@ -2550,6 +2551,7 @@ FLEXKITAPI void SetDebugName(ID3D12Object* Obj, const char* cstr, size_t size);
 	FLEXKITAPI DescHeapPOS PushUAV2DToDescHeap			(dxRenderSystem* RS, Texture2D tex, uint32_t mipLevel, DescHeapPOS POS);
 	FLEXKITAPI DescHeapPOS PushUAV3DToDescHeap			(dxRenderSystem* RS, Texture2D tex, uint32_t width, DescHeapPOS POS);
 
+	FLEXKITAPI DescHeapPOS PushUAVByteBufferToDescHeap	(dxRenderSystem* RS, ID3D12Resource* resource, size_t size, size_t offset, uint32_t byteStride, DescHeapPOS POS);
 	FLEXKITAPI DescHeapPOS PushUAVBufferToDescHeap		(dxRenderSystem* RS, UAVBuffer buffer, DescHeapPOS POS);
 	FLEXKITAPI DescHeapPOS PushUAVBufferToDescHeap2		(dxRenderSystem* RS, UAVBuffer buffer, ID3D12Resource* counter, DescHeapPOS POS);
 	FLEXKITAPI DescHeapPOS PushUAVCubeMapToDescHeap		(dxRenderSystem* RS, DXGI_FORMAT format, ID3D12Resource* resource, DescHeapPOS POS);

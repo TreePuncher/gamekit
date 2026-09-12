@@ -944,7 +944,7 @@ namespace FlexKit
 	struct ShaderOptions
 	{
 		bool enable16BitTypes = false;
-		bool hlsl2021 = false;
+		bool hlsl2021 = true;
 		bool enableDebug = false;
 		bool loadRootSignature = false;
 	};
@@ -3041,6 +3041,7 @@ namespace FlexKit
 		[[nodiscard]] virtual bool								CreatePipelineInterfaceBuilder(std::byte* _ptr, size_t bufferSize, iAllocator& tempAllocator) = 0;
 		virtual void											CreateTextureView(ResourceHandle, DescHeapPOS, ViewOptions options = {}) = 0;
 		virtual void											CreateBufferView(ResourceHandle, DescHeapPOS) = 0;
+		virtual void											CreateRWByteBufferView(ResourceHandle, DescHeapPOS, uint32_t stride) = 0;
 					  virtual void								CreateDescriptorSet(std::byte*, size_t) = 0;
 					  virtual PoolAllocatorInterface*			CreatePoolAllocator(size_t IN_heapSize, size_t IN_blockSize, uint32_t IN_flags, iAllocator* IN_allocator) { return nullptr; }
 

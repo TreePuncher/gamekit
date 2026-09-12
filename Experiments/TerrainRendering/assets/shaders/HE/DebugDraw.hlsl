@@ -97,6 +97,7 @@ VMain_out DrawHEVMain(uint ID : SV_VertexID)
 	    float3(.5, .5, .5),
 	    float3(.5, 0, .5),
 	    float3(0.5, 0.25, 0.5),
+	    float3(0.5, 0.25, 0.25),
 	};
 
 	static float3x3 m0 = 
@@ -155,14 +156,14 @@ VMain_out DrawHEVMain(uint ID : SV_VertexID)
 	const float3 posHigh	= float3(0, 0, 0);
 	const float3 posLow		= float3(0, 0, 0);
 
-	const float3 finalPos	= normalize(posM[ID % 3]);
+	const float3 finalPos	= (posM[ID % 3]);
 	//float3 o = SubtractDemote(posLow, posHigh, CameraPOSl, CameraPOSh);
 	const float3 POS_WS = mul(WT, float4(finalPos, 1));
 	const float3 POS_RS = float4(POS_WS - CameraPOSh, 1);
 
 	VMain_out OUT;
 	OUT.position = mul(PV, float4(POS_RS, 1));
-	OUT.color = colors[(ID / 3) % 8];
+	OUT.color = colors[(ID / 3) % 9];
 	return OUT;
 }
 

@@ -75,11 +75,16 @@ namespace FlexKit
 
     HalfEdgeMesh LoadHalfEdgeMesh(const std::filesystem::path& path, iAllocator& allocator)
     {
+
+
 		ModifiableShape shape = LoadObjIntoShape(path);
 	    
 	    HalfEdgeMesh		out{ allocator };
 		Vector<HEEdge>		halfEdges{ allocator };
 		Vector<uint>		faceLookupBuffer{ allocator };
+
+		auto& renderSystem = IRenderSystem::GetInstance();
+		out.cbtBuffer.Initialize({ .maxDepth = 14 });
 
 		halfEdges.reserve(shape.wEdges.size());
 		for (const auto&& [idx, edge] : std::views::enumerate(shape.wEdges))
@@ -165,6 +170,8 @@ namespace FlexKit
 				const uint64_t bisectorID = counter++;
 				const uint64_t heapID = (((1 << depth0) + bisectorID));
 
+				out.cbtBuffer.SetBit(bisectors.size(), true);
+
 				bisectors.push_back(
 					Bisector{
 						.heapID = heapID,
@@ -183,16 +190,18 @@ namespace FlexKit
 		}
 
 		constexpr size_t size = sizeof(Bisector) * uint32_t(1 << 14);
-		auto& renderSystem = IRenderSystem::GetInstance();
-		out.cbtBuffer.Initialize({ .maxDepth = 14 });
+
+
+		
+		out.bisectorBuffer	= renderSystem.CreateGPUResource(GPUResourceDesc::UAVResource(sizeof(Bisector) * uint32_t(1 << 14)));
+		out.neighborBuffer	= renderSystem.CreateGPUResource(GPUResourceDesc::UAVResource(sizeof(BisectorNeighbors) * uint32_t(1 << 14)));
+
 
 		const size_t edgeByteSize = sizeof(HEEdge) * shape.wEdges.size();
-		const size_t vertexBufferByteSize	= sizeof(HalfEdgeVertex) * meshPoints.size();
-		out.bisectorBuffer	= renderSystem.CreateGPUResource(GPUResourceDesc::UAVResource(sizeof(Bisector) * uint32_t(1 << 14)));
+		const size_t vertexBufferByteSize = sizeof(HalfEdgeVertex) * meshPoints.size();
 		out.heBuffer		= renderSystem.CreateGPUResource(GPUResourceDesc::StructuredResource(edgeByteSize));
 		out.vertexBuffer	= renderSystem.CreateGPUResource(GPUResourceDesc::StructuredResource(vertexBufferByteSize));
 		out.indexBuffer		= renderSystem.CreateGPUResource(GPUResourceDesc::StructuredResource(indexBuffer.ByteSize()));
-		out.neighborBuffer	= renderSystem.CreateGPUResource(GPUResourceDesc::StructuredResource(neighbors.ByteSize()));
 		out.depth0			= depth0;
 		out.depthMax		= depthMax;
 
@@ -216,11 +225,15 @@ namespace FlexKit
 		ctx.CopyBuffer(out.indexBuffer, 0, indexUpload);
 		ctx.CopyBuffer(out.neighborBuffer, 0, neighborUpload);
 
-		for (size_t i = 0; i < bisectors.size(); i++)
-		    out.cbtBuffer.SetBit(i, true);
-
 		out.cbtBuffer.SumReduction();
 		out.biSectorCount = bisectors.size();
+
+		out.descriptorSet = renderSystem.CreateDescriptorRange(5).value();
+		renderSystem.CreateRWByteBufferView(out.bisectorBuffer, out.descriptorSet[0], 8);
+		renderSystem.CreateRWByteBufferView(out.neighborBuffer, out.descriptorSet[1], 12);
+		renderSystem.CreateRWByteBufferView(out.cbtBuffer.GetBuffer(), out.descriptorSet[2], 4);
+		renderSystem.CreateBufferView(out.vertexBuffer, out.descriptorSet[3]);
+		renderSystem.CreateBufferView(out.indexBuffer, out.descriptorSet[4]);
 
         return out;
     }
@@ -233,6 +246,27 @@ namespace FlexKit
         cbtBuffer(allocator)
 	{
 	    
+	}
+
+	HalfEdgeMesh::~HalfEdgeMesh()
+	{
+		auto& renderSystem = IRenderSystem::GetInstance();
+
+		if (heBuffer)
+		{
+		    renderSystem.ReleaseResource(heBuffer);
+		    renderSystem.ReleaseResource(bisectorBuffer);
+		    renderSystem.ReleaseResource(vertexBuffer);
+		    renderSystem.ReleaseResource(indexBuffer);
+		    renderSystem.ReleaseDescriptorRange(descriptorSet, renderSystem.GetCurrentCounter());
+
+			heBuffer		= InvalidHandle;
+			bisectorBuffer	= InvalidHandle;
+			vertexBuffer	= InvalidHandle;
+			indexBuffer		= InvalidHandle;
+
+			descriptorSet = DescriptorRange{};
+		}
 	}
 
 

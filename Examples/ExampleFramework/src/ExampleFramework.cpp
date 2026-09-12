@@ -165,9 +165,9 @@ namespace FlexKit
 				&memoryPools,
 				CoreOptions{
 	#ifdef _DEBUG
-					.GPUdebugMode	= true,
-					.GPUValidation	= true,
-					.GPUSyncQueues	= true,
+					.GPUdebugMode	= desc.debugMode,
+					.GPUValidation	= desc.debugMode,
+					.GPUSyncQueues	= desc.debugMode,
 	#endif
 					.CreateRenderSystem = CreateDX,
 				}, FrameworkOptions{
@@ -221,8 +221,6 @@ namespace FlexKit
 	{
 		app->Release();
 		app.reset();
-
-		int x = 0;
 	}
 
 	int RunExampleApplication()
