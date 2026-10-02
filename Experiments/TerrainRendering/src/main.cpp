@@ -17,7 +17,6 @@ using namespace FlexKit;
 using namespace std::chrono_literals;
 
 
-constexpr PSOHandle SETUPNEXTPSO            = PSOHandle{ GetTypeGUID(SETUPNEXTPSO) };
 constexpr PSOHandle GETDISPATCARGSPSO       = PSOHandle{ GetTypeGUID(GETDISPATCARGSPSO) };
 constexpr PSOHandle GETSPLITARGSPSO         = PSOHandle{ GetTypeGUID(GETSPLITARGSPSO) };
 constexpr PSOHandle RESETCOMMANDSSPSO       = PSOHandle{ GetTypeGUID(RESETCOMMANDSSPSO) };
@@ -35,12 +34,6 @@ constexpr PSOHandle DRAWHEMESHPSO           = PSOHandle{ GetTypeGUID(DrawHEMESHP
 #define DEBUGSHADERS false
 #endif
 
-LoadPipelineStateRes LoadSetupNextArgs(IRenderSystem& renderSystem, iAllocator& allocator)
-{
-    return PipelineBuilder{ renderSystem, allocator }.
-        AddComputeShader("SetupNext", R"(assets\shaders\HE\Setup.hlsl)", { .enableDebug = DEBUGSHADERS }).
-        Build(renderSystem, allocator);
-}
 
 LoadPipelineStateRes LoadDispatchArgs(IRenderSystem& renderSystem, iAllocator& allocator)
 {
@@ -87,7 +80,7 @@ LoadPipelineStateRes LoadNeighborUpdateHEMesh(IRenderSystem& renderSystem, iAllo
 LoadPipelineStateRes LoadResetUpdateHEMesh(IRenderSystem& renderSystem, iAllocator& allocator)
 {
     return PipelineBuilder{ renderSystem, allocator }.
-        AddComputeShader("ResetCommands", R"(assets\shaders\HE\UpdateBisectors.hlsl)", { .enableDebug = true }).
+        AddComputeShader("ResetCommands", R"(assets\shaders\HE\UpdateBisectors.hlsl)", { .enableDebug = DEBUGSHADERS }).
         Build(renderSystem, allocator);
 }
 
@@ -102,8 +95,8 @@ LoadPipelineStateRes LoadDrawHEMesh(IRenderSystem& renderSystem, iAllocator& all
 {
     return PipelineBuilder{ renderSystem, allocator }.
         AddInputTopology(ETopology::EIT_TRIANGLE).
-        AddVertexShader("DrawHEVMain", R"(assets\shaders\HE\DebugDraw.hlsl)", { .enableDebug = DEBUGSHADERS }).
-        AddPixelShader("DrawHEPMain", R"(assets\shaders\HE\DebugDraw.hlsl)", { .enableDebug = DEBUGSHADERS }).
+        AddVertexShader("DrawHEVMain", R"(assets\shaders\HE\DebugDraw.hlsl)",   { .enableDebug = DEBUGSHADERS }).
+        AddPixelShader("DrawHEPMain", R"(assets\shaders\HE\DebugDraw.hlsl)",    { .enableDebug = DEBUGSHADERS }).
         AddDepthStencilFormat(DeviceFormat::D32_FLOAT).
         AddRasterizerState({.CullMode = ECullMode::NONE }).
         AddRenderTargetState({  .targetCount = 1, 
@@ -143,13 +136,13 @@ struct TerrainRenderingState : ExampleState
         auto& camera            = cameraObj->AddView<CameraView>();
         camera.SetCameraNode(cameraNode);
         camera.SetCameraAspectRatio(GetRenderWindow().GetAspectRatio());
-        cameraNodeView.TranslateWorld({ offset, offset, 8 });
+        cameraNodeView.TranslateWorld({ offset, offset, 3 });
         activeCamera = camera;
 
         auto planetNode         = GetZeroedNode();
         auto& planetView        = planetObj->AddView<PlanetView>();
         auto& planetNodeView    = planetObj->AddView<SceneNodeView>(planetNode);
-        planetNodeView.TranslateWorld({ offset, offset, 0 });
+        planetNodeView.TranslateWorld({ offset, offset - 1.5, 0 });
 
         runOnceQueue.push_back(
             [this](FrameGraph& frameGraph)
@@ -158,7 +151,6 @@ struct TerrainRenderingState : ExampleState
             });
             
 
-        GetRenderSystem().RegisterPSOLoader(SETUPNEXTPSO, LoadSetupNextArgs);
         GetRenderSystem().RegisterPSOLoader(GETDISPATCARGSPSO, LoadDispatchArgs);
         GetRenderSystem().RegisterPSOLoader(GETSPLITARGSPSO, LoadSplitArgs);
         GetRenderSystem().RegisterPSOLoader(RESETCOMMANDSSPSO, LoadResetUpdateHEMesh);
@@ -168,7 +160,6 @@ struct TerrainRenderingState : ExampleState
         GetRenderSystem().RegisterPSOLoader(NEIGHBORUPDATESPSO, LoadNeighborUpdateHEMesh);
         GetRenderSystem().RegisterPSOLoader(SETUPDRAWPSO, LoadGetDrawArgs);
         GetRenderSystem().RegisterPSOLoader(DRAWHEMESHPSO, LoadDrawHEMesh);
-        GetRenderSystem().QueuePSOLoad(SETUPNEXTPSO);
         GetRenderSystem().QueuePSOLoad(GETDISPATCARGSPSO);
         GetRenderSystem().QueuePSOLoad(GETSPLITARGSPSO);
         GetRenderSystem().QueuePSOLoad(RESETCOMMANDSSPSO);
@@ -243,7 +234,7 @@ struct TerrainRenderingState : ExampleState
         cameraUpdate.AddInput(transformUpdate);
 
         ClearDepthBuffer(frameGraph, depthBuffer.Get(), 1.0f);
-#if 1
+
         DrawSceneDescription sceneDesc{
             .camera                 = activeCamera,
             .scene                  = scene,
@@ -262,7 +253,6 @@ struct TerrainRenderingState : ExampleState
         };
 
         auto res = worldRender.DrawScene(dispatcher, frameGraph, sceneDesc, targets, GetAllocatorMT(), GetTempAllocatorMT());
-#endif
 
         frameGraph.AddMemoryPool(worldRender.UAVPool);
         frameGraph.AddMemoryPool(worldRender.RTPool);
@@ -286,7 +276,6 @@ struct TerrainRenderingState : ExampleState
             FrameResourceHandle indirectArgsBuffer;
             FrameResourceHandle counters;
             FrameResourceHandle allocations;
-            FrameResourceHandle workList;
         };
         frameGraph.AddNode2(
             [&](FrameGraphNodeBuilder& builder)
@@ -294,7 +283,6 @@ struct TerrainRenderingState : ExampleState
                 builder.AddDataDependency(transformupdate);
                 builder.UnorderedAccess(heMesh.bisectorBuffer);
                 builder.UnorderedAccess(heMesh.neighborBuffer);
-                
 
                 UpdateResources out{
                     .cbt                = builder.UnorderedAccess(heMesh.cbtBuffer.GetBuffer()),
@@ -304,7 +292,6 @@ struct TerrainRenderingState : ExampleState
                     .indirectArgsBuffer = builder.AcquireVirtualResource(GPUResourceDesc::UAVResource(KILOBYTE), DeviceAccessState::DASUAV),
                     .counters           = builder.AcquireVirtualResource(GPUResourceDesc::UAVResource(KILOBYTE), DeviceAccessState::DASUAV),
                     .allocations        = builder.AcquireVirtualResource(GPUResourceDesc::UAVResource(sizeof(uint3) * uint32_t(1 << 14)), DeviceAccessState::DASUAV),
-                    .workList           = builder.AcquireVirtualResource(GPUResourceDesc::UAVResource(MEGABYTE), DeviceAccessState::DASUAV)
                 };
 
                 builder.SetDebugName(out.allocations, "AllocationTable");
@@ -351,7 +338,6 @@ struct TerrainRenderingState : ExampleState
                         ctx.SetComputeUnorderedAccessView(2, resources.GetResource(updateResources.set1));
                         ctx.SetComputeUnorderedAccessView(3, resources.GetResource(updateResources.set2));
                         ctx.SetComputeUnorderedAccessView(4, resources.GetResource(updateResources.allocations));
-                        ctx.SetComputeUnorderedAccessView(5, resources.GetResource(updateResources.workList));
                         ctx.SetComputeConstantValue(1, heMesh.depth0, 1);
                         ctx.SetComputeConstantValue(1, heMesh.depthMax, 2);
                         ctx.SetComputeConstantValue(1, uint32_t(0), 3);
@@ -380,19 +366,17 @@ struct TerrainRenderingState : ExampleState
                 ctx.EndEvent_DEBUG();
 
                 ctx.BeginEvent_DEBUG("Bisect");
-                ctx.AddUAVBarrier(resources.GetResource(updateResources.workList), -1, DeviceLayout::Unknown, Sync_Compute, Sync_Compute);
+                ctx.AddUAVBarrier(resources.GetResource(updateResources.set1), -1, DeviceLayout::Unknown, Sync_Compute, Sync_Compute);
                 ctx.AddUAVBarrier(resources.GetResource(updateResources.allocations), -1, DeviceLayout::Unknown, Sync_Compute, Sync_Compute);
-                SetupIndirect(SETUPNEXTPSO);
                 DoUpdate(BISECTBISECTORSPSO);
                 ctx.EndEvent_DEBUG();
-#if 1
+
                 ctx.BeginEvent_DEBUG("Neighbor Update");
                 ctx.AddUAVBarrier(heMesh.neighborBuffer, -1, DeviceLayout::Unknown, Sync_Compute, Sync_Compute);
                 ctx.AddUAVBarrier(heMesh.bisectorBuffer, -1, DeviceLayout::Unknown, Sync_Compute, Sync_Compute);
-                SetupIndirect(SETUPNEXTPSO);
                 DoUpdate(NEIGHBORUPDATESPSO);
                 ctx.EndEvent_DEBUG();
-#endif
+
                 ctx.EndEvent_DEBUG();
             });
 
@@ -421,7 +405,6 @@ struct TerrainRenderingState : ExampleState
                 CBPushBuffer cbBuffer = resources.ReserveCB(AlignedSize(sizeof(constants)));
                 ConstantBufferDataSet cbSet{ constants, cbBuffer };
 
-                float4x4_GPU wt = (float4x4)GetWT(*planetObj);
 
                 ctx.BeginEvent_DEBUG("Debug draw Bisectors");
                 ctx.BeginEvent_DEBUG("Setup");
@@ -431,15 +414,24 @@ struct TerrainRenderingState : ExampleState
                 ctx.Dispatch({ 1, 1, 1 });
                 ctx.EndEvent_DEBUG();
 
+                const double4x4		wt  = GetWT(*planetObj);
+                const double3		pos = ExtractTranslationVector(wt);
+                const float4x4_GPU	wtf = (float4x4)ExtractScaleRotationMatrix(wt);
+                const DF			posDF = GetDF(pos);
+
                 ctx.SetGraphicsPipelineState(DRAWHEMESHPSO, allocator);
                 ctx.SetRenderTargets({ GetRenderWindow().GetBackBuffer() }, true, depthBuffer.Get());
                 ctx.SetGraphicsConstantBufferView(0, cbSet);
                 ctx.SetGraphicsShaderResourceView(0, heMesh.bisectorBuffer);
                 ctx.SetGraphicsShaderResourceView(1, heMesh.vertexBuffer);
                 ctx.SetGraphicsShaderResourceView(2, heMesh.indexBuffer);
-                ctx.SetGraphicsConstantValue(16, wt);
-                ctx.SetGraphicsConstantValue(1, heMesh.depth0, 16);
-                ctx.SetGraphicsConstantValue(1, heMesh.depthMax, 17);
+                ctx.SetGraphicsConstantValue(16, &wtf, 0);
+                ctx.SetGraphicsConstantValue(3, &posDF.high, 16);
+                ctx.SetGraphicsConstantValue(3, &posDF.low, 20);
+                ctx.SetGraphicsConstantValue(1, heMesh.depth0, 24);
+                ctx.SetGraphicsConstantValue(1, heMesh.depthMax, 25);
+                ctx.SetGraphicsConstantValue(1, heMesh.biSectorCount, 26);
+
                 ctx.ExecuteIndirect(resources.IndirectArgs(argumentBuffer, ctx), drawLayout);
                 ctx.EndEvent_DEBUG();
             });
@@ -486,9 +478,9 @@ struct TerrainRenderingState : ExampleState
 
 
     static const std::chrono::high_resolution_clock Clock;
-    std::chrono::high_resolution_clock::time_point a;
-    std::chrono::high_resolution_clock::time_point b;
-    std::chrono::microseconds d;
+    std::chrono::high_resolution_clock::time_point  a;
+    std::chrono::high_resolution_clock::time_point  b;
+    std::chrono::microseconds                       d;
 };
 
 int main()

@@ -57,12 +57,12 @@ struct HalfEdgeVertex
 
 [[fk::PushConstants(num=27)]] 
 {
-    float4x4	WT;
-    uint		depth0;
-    uint		depthMax;
-    float3		posHigh;
-    float3		posLow;
-    uint		bisectorCount;
+    float4x4 WT;
+    float4 posHigh;
+    float4 posLow;
+    uint depth0;
+    uint depthMax;
+    uint bisectorCount;
 };
 
 float3 SubtractDemote(float3 lhs_low, float3 lhs_high, float3 rhs_low, float3 rhs_high)
@@ -76,7 +76,7 @@ float3 SubtractDemote(float3 lhs_low, float3 lhs_high, float3 rhs_low, float3 rh
 struct VMain_out
 {
 	float4 position : SV_POSITION;
-	float3 color : COLOR;
+	float4 color : COLOR;
 };
 
 uint Depth(in uint64_t maxDepth, uint Bit)
@@ -117,10 +117,18 @@ VMain_out DrawHEVMain(uint ID : SV_VertexID)
 
 	uint64_t b = bisectors[ID / 3].heapID;
 
-	const uint		d			= (log2(b) + (depthMax - depth0)) - depthMax;
+	const uint		d			= (log2(b) + (63 - depth0)) - 63;
 	const uint64_t	end			= (b >> d);
 	const uint64_t	halfEdgeID	= end - (1 << depth0);
 
+	if (halfEdgeID > 3)
+	{
+		VMain_out OUT;
+		OUT.position	= float4(0, 0, 0, 0);
+		OUT.color		= float4(0, 0, 0, 0);
+
+		return OUT;
+	}
 
 	uint i0 = indexes[(3 * halfEdgeID + 0)];
 	uint i1 = indexes[(3 * halfEdgeID + 1)];
@@ -153,21 +161,19 @@ VMain_out DrawHEVMain(uint ID : SV_VertexID)
 				vertexBuffer[i2].xyz));
 
 
-	const float3 posHigh	= float3(0, 0, 0);
-	const float3 posLow		= float3(0, 0, 0);
-
 	const float3 finalPos	= (posM[ID % 3]);
-	//float3 o = SubtractDemote(posLow, posHigh, CameraPOSl, CameraPOSh);
-	const float3 POS_WS = mul(WT, float4(finalPos, 1));
-	const float3 POS_RS = float4(POS_WS - CameraPOSh, 1);
+	const float3 o			= SubtractDemote(posLow, posHigh, CameraPOSl, CameraPOSh);
+	const float3 POS_WS		= mul(WT, float4(finalPos, 1));
+	const float3 POS_RS		= float4(POS_WS + o, 1);
 
 	VMain_out OUT;
-	OUT.position = mul(PV, float4(POS_RS, 1));
-	OUT.color = colors[(ID / 3) % 9];
+	OUT.position	= mul(PV, float4(POS_RS, 1));
+	OUT.color		= float4(colors[ID % 3], ID / 3);
+
 	return OUT;
 }
 
 float4 DrawHEPMain(VMain_out IN) : SV_TARGET
 {
-	return float4(IN.color, 1);
+	return IN.color;//float4(IN.color, 1);
 }

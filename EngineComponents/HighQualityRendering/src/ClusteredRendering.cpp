@@ -1894,11 +1894,6 @@ namespace FlexKit
 					const float4x4_GPU	wtf		= (float4x4)ExtractScaleRotationMatrix(wt);
 					const DF			posDF	= GetDF(pos);
 
-					float3 high = posDF.high - t.POSh;
-					float3 low = posDF.low - t.POSl;
-
-					float3 o = high + low;
-
 					ctx.SetGraphicsConstantValue(16, &wtf);
 					ctx.SetGraphicsConstantValue(3, &posDF.high, 16);
 					ctx.SetGraphicsConstantValue(3, &posDF.low, 20);
