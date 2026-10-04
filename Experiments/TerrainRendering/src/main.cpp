@@ -126,7 +126,7 @@ struct TerrainRenderingState : ExampleState
         cameraObj               { &AllocateGameObject() },
         planetObj               { &AllocateGameObject() },
 
-        heMesh                  { LoadHalfEdgeMesh(R"(assets\testTriangle.obj)", GetAllocator()) },
+        heMesh                  { LoadHalfEdgeMesh(R"(assets\testCube.obj)", GetAllocator()) },
         runOnceQueue            { GetAllocator() }
     {
         const double offset = 0.0;
@@ -142,7 +142,7 @@ struct TerrainRenderingState : ExampleState
         auto planetNode         = GetZeroedNode();
         auto& planetView        = planetObj->AddView<PlanetView>();
         auto& planetNodeView    = planetObj->AddView<SceneNodeView>(planetNode);
-        planetNodeView.TranslateWorld({ offset, offset - 1.5, 0 });
+        planetNodeView.TranslateWorld({ offset, offset, 0 });
 
         runOnceQueue.push_back(
             [this](FrameGraph& frameGraph)
@@ -199,7 +199,7 @@ struct TerrainRenderingState : ExampleState
     UpdateTask* Update(EngineCore& core, UpdateDispatcher& dispatcher, double dt) override
     {
         a = Clock.now();
-        //Yaw(*planetObj, dt / 10.0);
+        Yaw(*planetObj, dt / 2.0f);
 
         return nullptr;
     }

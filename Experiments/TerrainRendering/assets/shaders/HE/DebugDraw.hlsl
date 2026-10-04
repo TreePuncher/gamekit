@@ -121,19 +121,18 @@ VMain_out DrawHEVMain(uint ID : SV_VertexID)
 	const uint64_t	end			= (b >> d);
 	const uint64_t	halfEdgeID	= end - (1 << depth0);
 
-	if (halfEdgeID > 3)
-	{
-		VMain_out OUT;
-		OUT.position	= float4(0, 0, 0, 0);
-		OUT.color		= float4(0, 0, 0, 0);
-
-		return OUT;
-	}
+	//if (halfEdgeID > 3)
+	//{
+	//	VMain_out OUT;
+	//	OUT.position = float4(0, 0, 0, 0);
+	//	OUT.color = float4(0, 0, 0, 0);
+	//	return OUT;
+	//}
 
 	uint i0 = indexes[(3 * halfEdgeID + 0)];
 	uint i1 = indexes[(3 * halfEdgeID + 1)];
 	uint i2 = indexes[(3 * halfEdgeID + 2)];
-
+	 
 	float3x3 m =
 		(d & 0x01) == 0 ?
             float3x3(
@@ -168,12 +167,16 @@ VMain_out DrawHEVMain(uint ID : SV_VertexID)
 
 	VMain_out OUT;
 	OUT.position	= mul(PV, float4(POS_RS, 1));
-	OUT.color		= float4(colors[ID % 3], ID / 3);
-
+	OUT.color = float4(colors[d % 9], ID / 3); //float4(colors[ID % 3], ID / 3);
+	//OUT.color = float4(colors[(ID / 3) % 9], ID / 3); //float4(colors[ID % 3], ID / 3);
+	//OUT.color = float4(colors[ID % 3], ID / 3);
+	//OUT.color = float4(float3(1, 1, 1) * (ID / 3) / 64, ID / 3);
 	return OUT;
 }
 
 float4 DrawHEPMain(VMain_out IN) : SV_TARGET
 {
-	return IN.color;//float4(IN.color, 1);
+	return float4(
+	    (IN.color.xyz),
+	    IN.color.w);
 }

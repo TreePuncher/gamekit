@@ -39,7 +39,7 @@ void SetupSplit(uint3 XYZ : SV_DispatchThreadID)
 	cmd.counter = splitCount;
 	cmd.xyz =
 		uint4(
-			(splitCount / 64) + (splitCount % 64 == 0 ? splitCount / 64 : splitCount < 64),
+			(splitCount / 64) + (splitCount % 64 == 0 ? 0 : splitCount > 0),
 			1, 1, 0);
 
 	dispatchArgs[0] = cmd;
