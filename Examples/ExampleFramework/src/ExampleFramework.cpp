@@ -29,6 +29,7 @@ namespace FlexKit
 		uint32_t				fps				= 0;
 
 		uint2					WH;
+		bool					vsync			= false;
 		IRenderWindow*			renderWindow	= nullptr;
 		VertexBufferHandle		vBuffer			= InvalidHandle;
 		ConstantBufferHandle	cBuffer			= InvalidHandle;
@@ -48,7 +49,7 @@ namespace FlexKit
 	    objectPool		{ GetAllocatorMT(), 1024 * 70 }, 
         WH				{ desc.WH }
     {
-	    Win32RenderWindowDesc windowDesc = DefaultWindowDesc(desc.WH, DeviceFormat::R16G16B16A16_FLOAT);
+	    Win32RenderWindowDesc windowDesc = DefaultWindowDesc(desc.WH, DeviceFormat::R16G16B16A16_FLOAT, desc.fullscreen);
 	    renderWindow = CreateWin32RenderWindow(GetRenderSystem(), windowDesc);
 		
 		void				ToggleMouseCapture(IRenderWindow*);
@@ -134,7 +135,7 @@ namespace FlexKit
 			exampleState->PostDraw(core, dt);
 
 		t += dt;
-	    renderWindow->Present();
+	    renderWindow->Present(vsync ? 1 : 0);
 	    core.RenderSystem->ResetVertexBuffer(vBuffer);
 	    core.RenderSystem->ResetConstantBuffer(cBuffer);
     }
@@ -305,6 +306,11 @@ namespace FlexKit
     {
 		return app->exampleState->fps;
     }
+
+	void ExampleState::SetVSync(bool sync)
+	{
+		app->exampleState->vsync = sync;
+	}
 
 	void ExampleState::ToggleMouse(bool b)
     {

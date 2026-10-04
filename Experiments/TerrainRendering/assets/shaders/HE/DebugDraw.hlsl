@@ -1,11 +1,9 @@
+#include "CBT\CBT.hlsl"
+#define ALLOCATORDEPTH 16
+
 [[fk::BeginRootSignatureDef(id=rootsig1)]]
 [[fk::RootFlags(ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT)]]
 [[fk::DescriptorSet(SRVTexture(num=unbounded))]]
-
-struct Bisector
-{
-	uint64_t heapID;
-};
 
 struct BisectorNeighbors
 {
@@ -27,9 +25,10 @@ struct HalfEdgeVertex
 	float2			UV;
 };
 
-[[fk::StructuredBuffer(id=bisectors, binding=0, type=Bisector)]]
+[[fk::StructuredBuffer(id=bisectors, binding=0, type=uint64_t)]]
 [[fk::StructuredBuffer(id=vertexBuffer, binding=1, type=HalfEdgeVertex)]]
 [[fk::StructuredBuffer(id=indexes, binding=2, type=uint)]]
+[[fk::StructuredBuffer(id=cbt, binding=3, type=uint)]]
 
 [[fk::CBV(binding=0)]]
 {
@@ -77,11 +76,31 @@ struct VMain_out
 {
 	float4 position : SV_POSITION;
 	float4 color : COLOR;
+	float3 d : DISTANCE;
 };
 
 uint Depth(in uint64_t maxDepth, uint Bit)
 {
 	return maxDepth - log2(Bit + 1);
+}
+
+void CreateWireframeArgs(float4 xyz0, float4 xyz1, float4 xyz2, out float3 d)
+{
+	float2 WIN_SCALE = float2(1920, 1080);
+	
+	const float2 p0 = WIN_SCALE * xyz0.xy / xyz0.w;
+	const float2 p1 = WIN_SCALE * xyz1.xy / xyz1.w;
+	const float2 p2 = WIN_SCALE * xyz2.xy / xyz2.w;
+	
+	const float2 v0 = p2 - p1;
+	const float2 v1 = p2 - p0;
+	const float2 v2 = p1 - p0;
+	
+	const float area = abs(v1.x * v2.y - v1.y * v2.x);
+	
+	d[0] = area / length(v0);
+	d[1] = area / length(v1);
+	d[2] = area / length(v2);
 }
 
 [[fk::RootSignature(id=rootsig1)]]
@@ -115,25 +134,33 @@ VMain_out DrawHEVMain(uint ID : SV_VertexID)
 	    );
 
 
-	uint64_t b = bisectors[ID / 3].heapID;
+	uint32_t id = DecodeBitIdx(cbt, ALLOCATORDEPTH, ID / 3);
+	uint64_t b	= bisectors[id];
 
-	const uint		d			= (log2(b) + (63 - depth0)) - 63;
+	if (b == 0)
+	{
+		VMain_out OUT;
+		OUT.position	= float4(1, 1, 1, 1);
+		OUT.color		= float4(0, 0, 0, 0);
+		return OUT;
+	}
+
+	const uint		d			= clamp((log2(b) + (63 - depth0)) - 63, 0, 63);
 	const uint64_t	end			= (b >> d);
 	const uint64_t	halfEdgeID	= end - (1 << depth0);
 
-	if (halfEdgeID > 3)
+	if (halfEdgeID > 23)
 	{
 		VMain_out OUT;
-		OUT.position	= float4(0, 0, 0, 0);
-		OUT.color		= float4(0, 0, 0, 0);
-
+		OUT.position	= float4(0, 0, 0, halfEdgeID);
+		OUT.color		= float4(0, 0, 0, d);
 		return OUT;
 	}
 
 	uint i0 = indexes[(3 * halfEdgeID + 0)];
 	uint i1 = indexes[(3 * halfEdgeID + 1)];
 	uint i2 = indexes[(3 * halfEdgeID + 2)];
-
+	 
 	float3x3 m =
 		(d & 0x01) == 0 ?
             float3x3(
@@ -163,17 +190,38 @@ VMain_out DrawHEVMain(uint ID : SV_VertexID)
 
 	const float3 finalPos	= (posM[ID % 3]);
 	const float3 o			= SubtractDemote(posLow, posHigh, CameraPOSl, CameraPOSh);
-	const float3 POS_WS		= mul(WT, float4(finalPos, 1));
-	const float3 POS_RS		= float4(POS_WS + o, 1);
+	
+    float3 POS_WS[3];
+	POS_WS[0] = mul(WT, float4(posM[0], 1));
+	POS_WS[1] = mul(WT, float4(posM[1], 1));
+	POS_WS[2] = mul(WT, float4(posM[2], 1));
+	
+	float4 POS_RS[3];
+    POS_RS[0] = mul(PV, float4(POS_WS[0] + o, 1));
+    POS_RS[1] = mul(PV, float4(POS_WS[1] + o, 1));
+	POS_RS[2] = mul(PV, float4(POS_WS[2] + o, 1));
 
 	VMain_out OUT;
-	OUT.position	= mul(PV, float4(POS_RS, 1));
-	OUT.color		= float4(colors[ID % 3], ID / 3);
+	OUT.position = POS_RS[ID % 3];
+	//OUT.color = float4(0.5f, 0.5f, 0.5f, 1) * saturate((32.0f - d) * 32.0f);
+	//OUT.color = float4(colors[(ID / 3) % 9], ID / 3); //float4(colors[ID % 3], ID / 3);
+	OUT.color = float4(colors[d % 9], ID / 3); //float4(colors[ID % 3], ID / 3);
+	//OUT.color = float4(colors[ID % 3], ID / 3);
+	//OUT.color = float4(float3(1, 1, 1) * (ID / 3) / 64, ID / 3);
+	float3 d0;
+	CreateWireframeArgs(POS_RS[0], POS_RS[1], POS_RS[2], d0);
+	OUT.d = float3(0, 0, 0);
+	OUT.d[ID % 3] = d0[ID % 3];
 
-	return OUT;
+    return OUT;
 }
+
 
 float4 DrawHEPMain(VMain_out IN) : SV_TARGET
 {
-	return IN.color;//float4(IN.color, 1);
+	const float d = min(IN.d[0], min(IN.d[1], IN.d[2])) / 2.0f;
+	const float I = exp2(-2 * d * d);
+	
+	return float4(0.01f, 0.01f, 0.01f, 1) * I +
+			IN.color * (1.0 - I);
 }

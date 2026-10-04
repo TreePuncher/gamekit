@@ -75,7 +75,7 @@ namespace FlexKit
 
     HalfEdgeMesh LoadHalfEdgeMesh(const std::filesystem::path& path, iAllocator& allocator)
     {
-
+		std::println("Loading Mesh: {}!", path.string());
 
 		ModifiableShape shape = LoadObjIntoShape(path);
 	    
@@ -84,7 +84,7 @@ namespace FlexKit
 		Vector<uint>		faceLookupBuffer{ allocator };
 
 		auto& renderSystem = IRenderSystem::GetInstance();
-		out.cbtBuffer.Initialize({ .maxDepth = 14 });
+		out.cbtBuffer.Initialize({ .maxDepth = 16 });
 
 		halfEdges.reserve(shape.wEdges.size());
 		for (const auto&& [idx, edge] : std::views::enumerate(shape.wEdges))
@@ -189,12 +189,8 @@ namespace FlexKit
 			}
 		}
 
-		constexpr size_t size = sizeof(Bisector) * uint32_t(1 << 14);
-
-
-		
-		out.bisectorBuffer	= renderSystem.CreateGPUResource(GPUResourceDesc::UAVResource(sizeof(Bisector) * uint32_t(1 << 14)));
-		out.neighborBuffer	= renderSystem.CreateGPUResource(GPUResourceDesc::UAVResource(sizeof(BisectorNeighbors) * uint32_t(1 << 14)));
+		out.bisectorBuffer	= renderSystem.CreateGPUResource(GPUResourceDesc::UAVResource(sizeof(Bisector) * uint32_t(1 << 16)));
+		out.neighborBuffer	= renderSystem.CreateGPUResource(GPUResourceDesc::UAVResource(sizeof(BisectorNeighbors) * uint32_t(1 << 16)));
 
 
 		const size_t edgeByteSize = sizeof(HEEdge) * shape.wEdges.size();

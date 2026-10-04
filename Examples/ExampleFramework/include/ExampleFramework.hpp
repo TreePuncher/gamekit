@@ -35,6 +35,8 @@ namespace FlexKit
 		static struct MouseInputState&		GetMouseState();
 		static		  double				GetRunningTime();
 		static		  uint32_t				GetFPS();
+		static		  void					SetVSync(bool);
+
 
 		static void						ToggleMouse(bool);
 
@@ -48,6 +50,7 @@ namespace FlexKit
 		uint2 WH = { 800, 600 };
 		const char* windowName = "Example";
 		bool debugMode = false;
+		bool fullscreen = false;
 	};
 
     void	InitiateExampleFramework(const ExampleDescription&);

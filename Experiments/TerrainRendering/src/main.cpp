@@ -13,6 +13,9 @@
 #include <HalfEdgeMesh.hpp>
 #include <chrono>
 
+#include <print>
+#include <pix3.h>
+
 using namespace FlexKit;
 using namespace std::chrono_literals;
 
@@ -24,6 +27,8 @@ constexpr PSOHandle CLASSIFYBISECTORSPSO    = PSOHandle{ GetTypeGUID(CLASSIFYBIS
 constexpr PSOHandle RESERVEBISECTORSPSO     = PSOHandle{ GetTypeGUID(RESERVEBISECTORSPSO) };
 constexpr PSOHandle BISECTBISECTORSPSO      = PSOHandle{ GetTypeGUID(BISECTBISECTORSPSO) };
 constexpr PSOHandle NEIGHBORUPDATESPSO      = PSOHandle{ GetTypeGUID(NEIGHBORUPDATESPSO) };
+constexpr PSOHandle MERGEPSO                = PSOHandle{ GetTypeGUID(MERGEPSO) };
+constexpr PSOHandle MERGENEIGHBORSPSO       = PSOHandle{ GetTypeGUID(MERGENEIGHBORSPSO) };
 
 constexpr PSOHandle SETUPDRAWPSO            = PSOHandle{ GetTypeGUID(SETUPDRAWPSO) };
 constexpr PSOHandle DRAWHEMESHPSO           = PSOHandle{ GetTypeGUID(DrawHEMESHPSO) };
@@ -31,7 +36,7 @@ constexpr PSOHandle DRAWHEMESHPSO           = PSOHandle{ GetTypeGUID(DrawHEMESHP
 #ifdef _DEBUG
 #define DEBUGSHADERS true
 #else
-#define DEBUGSHADERS false
+#define DEBUGSHADERS true
 #endif
 
 
@@ -70,6 +75,20 @@ LoadPipelineStateRes LoadBisectHEMesh(IRenderSystem& renderSystem, iAllocator& a
         Build(renderSystem, allocator);
 }
 
+LoadPipelineStateRes LoadMergePSO(IRenderSystem& renderSystem, iAllocator& allocator)
+{
+    return PipelineBuilder{ renderSystem, allocator }.
+        AddComputeShader("MergeMain", R"(assets\shaders\HE\UpdateBisectors.hlsl)", { .enableDebug = DEBUGSHADERS }).
+        Build(renderSystem, allocator);
+}
+
+LoadPipelineStateRes LoadMergeNeighborsPSO(IRenderSystem& renderSystem, iAllocator& allocator)
+{
+    return PipelineBuilder{ renderSystem, allocator }.
+        AddComputeShader("MergeNeighborsMain", R"(assets\shaders\HE\UpdateBisectors.hlsl)", { .enableDebug = DEBUGSHADERS }).
+        Build(renderSystem, allocator);
+}
+
 LoadPipelineStateRes LoadNeighborUpdateHEMesh(IRenderSystem& renderSystem, iAllocator& allocator)
 {
     return PipelineBuilder{ renderSystem, allocator }.
@@ -99,8 +118,8 @@ LoadPipelineStateRes LoadDrawHEMesh(IRenderSystem& renderSystem, iAllocator& all
         AddPixelShader("DrawHEPMain", R"(assets\shaders\HE\DebugDraw.hlsl)",    { .enableDebug = DEBUGSHADERS }).
         AddDepthStencilFormat(DeviceFormat::D32_FLOAT).
         AddRasterizerState({.CullMode = ECullMode::NONE }).
-        AddRenderTargetState({  .targetCount = 1, 
-                                .targetFormats = {DeviceFormat::R16G16B16A16_FLOAT}}).
+        AddRenderTargetState({  .targetCount    = 1, 
+                                .targetFormats  = {DeviceFormat::R16G16B16A16_FLOAT}}).
         Build(renderSystem, allocator);
 }
 
@@ -129,6 +148,8 @@ struct TerrainRenderingState : ExampleState
         heMesh                  { LoadHalfEdgeMesh(R"(assets\testTriangle.obj)", GetAllocator()) },
         runOnceQueue            { GetAllocator() }
     {
+        std::println("Creating scene!");
+
         const double offset = 0.0;
 
         auto cameraNode         = GetZeroedNode();
@@ -136,7 +157,7 @@ struct TerrainRenderingState : ExampleState
         auto& camera            = cameraObj->AddView<CameraView>();
         camera.SetCameraNode(cameraNode);
         camera.SetCameraAspectRatio(GetRenderWindow().GetAspectRatio());
-        cameraNodeView.TranslateWorld({ offset, offset, 3 });
+        cameraNodeView.TranslateWorld({ offset, offset, 4 });
         activeCamera = camera;
 
         auto planetNode         = GetZeroedNode();
@@ -158,8 +179,11 @@ struct TerrainRenderingState : ExampleState
         GetRenderSystem().RegisterPSOLoader(RESERVEBISECTORSPSO, LoadReserveHEMesh);
         GetRenderSystem().RegisterPSOLoader(BISECTBISECTORSPSO, LoadBisectHEMesh);
         GetRenderSystem().RegisterPSOLoader(NEIGHBORUPDATESPSO, LoadNeighborUpdateHEMesh);
+        GetRenderSystem().RegisterPSOLoader(MERGEPSO, LoadMergePSO);
+        GetRenderSystem().RegisterPSOLoader(MERGENEIGHBORSPSO, LoadMergeNeighborsPSO);
         GetRenderSystem().RegisterPSOLoader(SETUPDRAWPSO, LoadGetDrawArgs);
         GetRenderSystem().RegisterPSOLoader(DRAWHEMESHPSO, LoadDrawHEMesh);
+        
         GetRenderSystem().QueuePSOLoad(GETDISPATCARGSPSO);
         GetRenderSystem().QueuePSOLoad(GETSPLITARGSPSO);
         GetRenderSystem().QueuePSOLoad(RESETCOMMANDSSPSO);
@@ -169,8 +193,9 @@ struct TerrainRenderingState : ExampleState
         GetRenderSystem().QueuePSOLoad(NEIGHBORUPDATESPSO);
         GetRenderSystem().QueuePSOLoad(SETUPDRAWPSO);
         GetRenderSystem().QueuePSOLoad(DRAWHEMESHPSO);
+        GetRenderSystem().QueuePSOLoad(MERGEPSO);
+        GetRenderSystem().QueuePSOLoad(MERGENEIGHBORSPSO);
         GetRenderSystem().WaitForPSO(RESETCOMMANDSSPSO, GetTempAllocator());
-
 
         auto rootSignature = GetRenderSystem().GetPSORootSignature(RESETCOMMANDSSPSO);
         indirectLayout = GetRenderSystem().CreateIndirectLayout(
@@ -186,6 +211,8 @@ struct TerrainRenderingState : ExampleState
                 IndirectDrawDescription::Draw()
             },
             GetAllocator());
+
+        SetVSync(true);
     }
 
     ~TerrainRenderingState()
@@ -199,7 +226,7 @@ struct TerrainRenderingState : ExampleState
     UpdateTask* Update(EngineCore& core, UpdateDispatcher& dispatcher, double dt) override
     {
         a = Clock.now();
-        //Yaw(*planetObj, dt / 10.0);
+        //Yaw(*planetObj, dt / 2.0f);
 
         return nullptr;
     }
@@ -214,11 +241,31 @@ struct TerrainRenderingState : ExampleState
         ImGui::SetNextWindowSize({ 1280, 200});
         if (ImGui::Begin("Info", nullptr, ImGuiWindowFlags_NoResize))
         {
+#if _DEBUG
+            ImGui::Text("Debug build");
+#else
+            ImGui::Text("Release build: " __DATE__);
+#endif
+
+            const char* modeTexts[] = {
+                "None",
+                "Subdivide",
+                "Decimate"
+            };
+             
+            ImGui::Combo("SubDiv Mode", (int*)&mode, modeTexts, 3);
+
+            if (update)
+                ImGui::Text("Updating Bisectors");
+            else
+                ImGui::Text("Press P to enable mesh updates.");
+
             ImGui::Text("FPS: %u", GetFPS());
             ImGui::Text("FPS Time: %f ms", 1000.0f / GetFPS());
             ImGui::Text("CPU Time: %f ms", (float)d.count() / 1000.0f);
             ImGui::Text("Camera Position : %fkm, %fkm, %fkm", xyz.x / 1000.0, xyz.y / 1000.0, xyz.z / 1000.0);
             ImGui::Text("Bisector input Count: %u", heMesh.biSectorCount);
+
         }   ImGui::End();
 #endif
     }
@@ -258,7 +305,9 @@ struct TerrainRenderingState : ExampleState
         frameGraph.AddMemoryPool(worldRender.RTPool);
         frameGraph.AddMemoryPool(worldRender.UAVTexturePool);
 
-        UpdateHEMesh(frameGraph, transformUpdate);
+        if (update)
+            UpdateHEMesh(frameGraph, transformUpdate);
+        
         DrawHEMesh(frameGraph, transformUpdate);
 
         return nullptr;
@@ -297,7 +346,7 @@ struct TerrainRenderingState : ExampleState
                 builder.SetDebugName(out.allocations, "AllocationTable");
                 builder.SetDebugName(out.counters, "Counters");
                 builder.SetDebugName(out.set1, "SplitSet");
-                builder.SetDebugName(out.set2, "DecimateSet");
+                builder.SetDebugName(out.set2, "MergeSet");
       
                 return out;
             },
@@ -306,6 +355,8 @@ struct TerrainRenderingState : ExampleState
                 ctx.BeginEvent_DEBUG("Update CBT Mesh");
                 ctx.DiscardResource(resources.UAV(updateResources.indirectArgsBuffer, ctx, Sync_None, Sync_Compute));
                 ctx.DiscardResource(resources.UAV(updateResources.commandBuffer, ctx, Sync_None, Sync_Compute));
+                ctx.DiscardResource(resources.UAV(updateResources.set1, ctx, Sync_None, Sync_Compute));
+                ctx.DiscardResource(resources.UAV(updateResources.set2, ctx, Sync_None, Sync_Compute));
                 resources.UAV(updateResources.cbt, ctx);
 
                 auto SetupIndirect = [&](PSOHandle state)
@@ -321,7 +372,7 @@ struct TerrainRenderingState : ExampleState
                         ctx.Dispatch({ 1, 1, 1 });
                     };
 
-                auto DoUpdate = [&](PSOHandle state)
+                auto DoUpdate = [&](PSOHandle state, uint32_t argOffset = 0)
                     {
                         resources.UAV(updateResources.counters, ctx);
                         resources.UAV(updateResources.commandBuffer, ctx);
@@ -340,8 +391,8 @@ struct TerrainRenderingState : ExampleState
                         ctx.SetComputeUnorderedAccessView(4, resources.GetResource(updateResources.allocations));
                         ctx.SetComputeConstantValue(1, heMesh.depth0, 1);
                         ctx.SetComputeConstantValue(1, heMesh.depthMax, 2);
-                        ctx.SetComputeConstantValue(1, uint32_t(0), 3);
-                        ctx.ExecuteIndirect(args, indirectLayout);
+                        ctx.SetComputeConstantValue(1, (uint32_t)mode, 3);
+                        ctx.ExecuteIndirect(args, indirectLayout, argOffset);
                     };
                 
                 ctx.BeginEvent_DEBUG("Reset");
@@ -376,6 +427,19 @@ struct TerrainRenderingState : ExampleState
                 ctx.AddUAVBarrier(heMesh.bisectorBuffer, -1, DeviceLayout::Unknown, Sync_Compute, Sync_Compute);
                 DoUpdate(NEIGHBORUPDATESPSO);
                 ctx.EndEvent_DEBUG();
+
+                ctx.BeginEvent_DEBUG("Merge");
+                ctx.AddUAVBarrier(heMesh.neighborBuffer, -1, DeviceLayout::Unknown, Sync_Compute, Sync_Compute);
+                ctx.AddUAVBarrier(heMesh.bisectorBuffer, -1, DeviceLayout::Unknown, Sync_Compute, Sync_Compute);
+                DoUpdate(MERGEPSO, 20);
+                ctx.AddUAVBarrier(heMesh.bisectorBuffer, -1, DeviceLayout::Unknown, Sync_Compute, Sync_Compute);
+                ctx.AddUAVBarrier(heMesh.neighborBuffer, -1, DeviceLayout::Unknown, Sync_Compute, Sync_Compute);
+                ctx.EndEvent_DEBUG();
+
+                ctx.BeginEvent_DEBUG("Merge Neighbors");
+                DoUpdate(MERGENEIGHBORSPSO, 20);
+                ctx.EndEvent_DEBUG();
+
 
                 ctx.EndEvent_DEBUG();
             });
@@ -425,6 +489,7 @@ struct TerrainRenderingState : ExampleState
                 ctx.SetGraphicsShaderResourceView(0, heMesh.bisectorBuffer);
                 ctx.SetGraphicsShaderResourceView(1, heMesh.vertexBuffer);
                 ctx.SetGraphicsShaderResourceView(2, heMesh.indexBuffer);
+                ctx.SetGraphicsShaderResourceView(3, heMesh.cbtBuffer.GetBuffer());
                 ctx.SetGraphicsConstantValue(16, &wtf, 0);
                 ctx.SetGraphicsConstantValue(3, &posDF.high, 16);
                 ctx.SetGraphicsConstantValue(3, &posDF.low, 20);
@@ -437,14 +502,46 @@ struct TerrainRenderingState : ExampleState
             });
     }
 
+#define CAPTURE 1
 
     void PostDraw(EngineCore& core, double dt) override final
     {
         worldRender.passHistories.GetHistory(GetRenderSystem(), activeCamera)->EndFrame();
         b = Clock.now();
         d = std::chrono::duration_cast<std::chrono::microseconds>(b - a);
+
+#if CAPTURE
+        if (mode == TessellationMode::Decimate)
+            PIXEndCapture(false);
+#endif
+        if (mode != TessellationMode::None)
+            mode = TessellationMode::None;
     }
 
+    bool EventHandler(struct Event& evt) final override
+    {
+        if (evt.InputSource == Event::InputType::Keyboard && evt.mData1.mKC[0] == KC_P && evt.Action == Event::InputAction::Release)
+        {
+            update = !update;
+            return true;
+        }
+        else if (evt.InputSource == Event::InputType::Keyboard && evt.mData1.mKC[0] == KC_K && evt.Action == Event::InputAction::Release)
+        {
+            mode = TessellationMode::Tessellate;
+            return true;
+        }
+       else if (evt.InputSource == Event::InputType::Keyboard && evt.mData1.mKC[0] == KC_L && evt.Action == Event::InputAction::Release)
+       {
+            mode = TessellationMode::Decimate;
+#if CAPTURE
+            PIXBeginCapture(PIX_CAPTURE_GPU, nullptr);
+            std::this_thread::sleep_for(std::chrono::milliseconds{ 100 });
+#endif
+            return true;
+        }
+
+        return false;
+    }
 
     TextureStreamingEngine      textureStreamingEngine;
     SceneVisibilityComponent    visibilityComponent;
@@ -472,10 +569,17 @@ struct TerrainRenderingState : ExampleState
 
     RunOnceQueue<void(FrameGraph&)> runOnceQueue;
 
+    bool update = true;
+    enum class TessellationMode
+    {
+        None        = 0,
+        Tessellate  = 1, 
+        Decimate    = 2
+    }   mode = TessellationMode::None;
+
     HalfEdgeMesh    heMesh;
     IndirectLayout  indirectLayout;
     IndirectLayout  drawLayout;
-
 
     static const std::chrono::high_resolution_clock Clock;
     std::chrono::high_resolution_clock::time_point  a;
@@ -485,5 +589,6 @@ struct TerrainRenderingState : ExampleState
 
 int main()
 {
-    return RunExample<TerrainRenderingState>(ExampleDescription{ .WH = { 1280, 720 }, .windowName = "Basic Terrain Rendering!", .debugMode = false });
+    std::println("starting!");
+    return RunExample<TerrainRenderingState>(ExampleDescription{ .WH = { 1920, 1080 }, .windowName = "Basic Terrain Rendering!", .debugMode = false, .fullscreen = false });
 }

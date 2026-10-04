@@ -2549,7 +2549,7 @@ namespace FlexKit
 		virtual void SetComputeConstantValue		(size_t valueCount, const void* data_ptr, size_t offset = 0) IDIRECTCONTEXTDEBUGBODY;
 
 		template<typename TY>
-		void SetComputeConstantValue(size_t valueCount, TY&& data_ref, size_t offset = 0) requires(!std::is_pointer_v<TY>)
+		void SetComputeConstantValue(size_t valueCount, const TY& data_ref, size_t offset = 0) requires(!std::is_pointer_v<TY>)
 		{
 			SetComputeConstantValue(valueCount, (const void*)&data_ref, offset);
 		}

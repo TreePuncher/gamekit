@@ -19,9 +19,10 @@ struct Neighborset
 
 [[fk::RWStructured(id=counters, binding=0, type=uint)]]
 [[fk::RWStructured(id=commands, binding=1, type=uint)]]
+
 [[fk::RWStructured(id=SplitList, binding=2, type=uint)]]
 [[fk::RWStructured(id=MergeList, binding=3, type=uint)]]
-[[fk::RWStructured(id=allocationTable, binding=4, type=uint3)]]
+[[fk::RWStructured(id=allocationTable, binding=4, type=uint)]]
 
 [[fk::RWStructured(id=bisectors, binding=0, set=0, type=uint64_t)]]
 [[fk::RWStructured(id=neighbors, binding=1, set=0, type=Neighborset)]]
@@ -36,16 +37,20 @@ struct Neighborset
 #define LEFTSPLIT 0x05
 #define DOUBLESPLIT (RIGHTSPLIT | LEFTSPLIT)
 #define SPLITCOMMANDMASK 0b00000111
+#define MERGE 0x08
+#define MERGEEDGE 0x10
+#define MERGEQUAD 0x20
 
 #define SCHEDULED 0x1 << 30
-#define MERGE -1
 
 #define GROUPSIZE 64
+#define ALLOCATORDEPTH 16
 
 #define SplitCounter 0
 #define AllocationCounter 1
 #define AllocationStart 2
 #define NextListCounter 3
+#define MergeCounter 4
 
 #define INVALIDALLOCATION 0xffffffff
 
@@ -84,7 +89,7 @@ bool isSplit(uint32_t command)
 	uint count;
 	uint depth0;
 	uint depthMax;
-	uint pad;
+	uint debug;
 	float4x4 WT;
 	float3 posHigh;
 	float3 posLow;
@@ -94,7 +99,7 @@ template<typename TY>
 uint32_t Reserve(TY CBTBuffer, uint count)
 {
 	uint32_t allocations = counters[AllocationCounter];
-	if (((1 << 14) - 1) > allocations + count)
+	if (((1 << ALLOCATORDEPTH) - 1) > allocations + count)
 	{
 		uint alloc = INVALIDALLOCATION;
 		InterlockedAdd(counters[AllocationCounter], count, alloc);
@@ -106,10 +111,33 @@ uint32_t Reserve(TY CBTBuffer, uint count)
 }
 
 template<typename TY>
-uint32_t Allocate(TY CBTBuffer, const uint idx)
+uint32_t Allocate(TY CBTBuffer, uint idx)
 {
-	const uint allocationIdx = DecodeIthZeroBitID(CBTBuffer, 14, idx);
-	SetBit(CBTBuffer, allocationIdx, 1, 14);
+	const uint allocationIdx = DecodeIthZeroBitID(CBTBuffer, ALLOCATORDEPTH, idx);
+	SetBit(CBTBuffer, allocationIdx, 1, ALLOCATORDEPTH);
+
+	return allocationIdx;
+}
+
+template<typename TY>
+void Free(TY CBTBuffer, uint idx)
+{
+	const uint allocationIdx = DecodeBitIdx(CBTBuffer, ALLOCATORDEPTH, idx);
+	SetBit(CBTBuffer, allocationIdx, 0, ALLOCATORDEPTH);
+}
+
+template<typename TY>
+uint32_t AllocateReserve(TY CBTBuffer, const uint idx)
+{
+	const uint allocationIdx = DecodeIthZeroBitID(CBTBuffer, ALLOCATORDEPTH, idx);
+	SetBit(CBTBuffer, allocationIdx, 1, ALLOCATORDEPTH);
+	return allocationIdx;
+}
+
+template<typename TY>
+uint32_t ReserveToAllocation(TY CBTBuffer, const uint idx)
+{
+	const uint allocationIdx = DecodeIthZeroBitID(CBTBuffer, ALLOCATORDEPTH, idx);
 	return allocationIdx;
 }
 
@@ -120,13 +148,30 @@ void ResetCommands(const uint3 XYZ : SV_DispatchThreadID)
 	if (XYZ.x < GROUPSIZE)
 	{
 		if (XYZ.x == AllocationStart)
-			counters[AllocationStart] = GetHeapValue(cbt, 14, 1);
+		{
+			counters[AllocationStart] = GetHeapValue(cbt, ALLOCATORDEPTH, 1);
+		}
 		else
 			counters[XYZ.x] = 0;
 	}
 	
 	if (XYZ.x < count)
 		commands[XYZ.x] = 0;
+}
+
+
+void Schedule(in const uint command0, in const uint command1, in const uint target0, in const uint target1)
+{
+	uint reserve = 0;
+	reserve += (command0 & SCHEDULED) == 0;
+	reserve += (command1 & SCHEDULED) == 0;
+	uint idx = 0;
+	InterlockedAdd(counters[SplitCounter], reserve, idx);
+
+	if ((command0 & SCHEDULED) == 0)
+		SplitList[idx++] = target0;
+	if ((command1 & SCHEDULED) == 0)
+		SplitList[idx++] = target1;
 }
 
 [[fk::RootSignature(id=rootsig1)]]
@@ -136,78 +181,120 @@ void ClassifyMain(const uint3 XYZ : SV_DispatchThreadID)
 	if (XYZ.x >= count)
 		return;
 	
-	uint32_t id = DecodeBitIdx(cbt, 14, XYZ.x);
+	uint32_t id = DecodeBitIdx(cbt, ALLOCATORDEPTH, XYZ.x);
 	uint64_t b = bisectors[id];
 
-    const uint        d                 = (log2(b) + (depthMax - depth0)) - depthMax;
-    const uint64_t    end               = (b >> d);
-    const uint64_t    bisectorID        = end - (1 << depth0);
-    const Neighborset bisectorNeighbors = neighbors[id];
+	const uint64_t d = (log2(b) + (63 - depth0)) - 63;
+	const uint64_t end = (b >> d);
+	const uint64_t halfEdgeID = end - (1 << depth0);
 
-	uint c = 0;
-	uint thisCommand	= 0xffffffff;
-	uint twinCommand	= 0xffffffff;
+	if (d < (63 - depth0) && debug == 1)
+	{ // check for split-ability
+		uint target0 = id;
 
-    if (id == 0 && d < 42)
-    {
-        InterlockedOr(commands[id], MIDDLESPLIT | SCHEDULED, thisCommand);
+		for (uint i = 0; i < 10; i++)
+		{
+			uint twin0 = neighbors[target0].twin;
 
-        // Check for twin
-        if (bisectorNeighbors.twin != 0xffffffff)
-        {	
-            const Neighborset twinNeighbors = neighbors[bisectorNeighbors.twin];
-            if (twinNeighbors.next == id) // Right Split
-				InterlockedOr(commands[bisectorNeighbors.twin], RIGHTSPLIT | SCHEDULED, twinCommand);
-            else if (twinNeighbors.prev == id) // Left Split
-				InterlockedOr(commands[bisectorNeighbors.twin], LEFTSPLIT | SCHEDULED, twinCommand);
+			if (0xffffffff == twin0)
+			{	// Edge
+				int currentAllocation = 0;
+				InterlockedAdd(counters[AllocationStart], 1, currentAllocation);
+				if (currentAllocation + 1 >= 1024 * 64)
+					return;
+				
+				uint command0 = 0xffffffff;
+				InterlockedOr(commands[target0], MIDDLESPLIT | SCHEDULED, command0);
+
+				uint idx = 0;
+				if (0 == (command0 & SCHEDULED))
+					InterlockedAdd(counters[SplitCounter], 1, idx);
+
+				if ((command0 & SCHEDULED) == 0)
+					SplitList[idx] = target0;
+
+				return;
+			}
+			else
+			{
+				const uint twin1 = neighbors[twin0].twin;
+
+				if (twin1 == target0)
+				{ // Twin Pair
+					int currentAllocation = 0;
+					InterlockedAdd(counters[AllocationStart], 2, currentAllocation);
+					if (currentAllocation + 2 >= 1024 * 64)
+						return;
+					      
+					uint command0 = 0xffffffff;
+					uint command1 = 0xffffffff;
+
+					InterlockedOr(commands[twin0], MIDDLESPLIT | SCHEDULED, command0);
+					InterlockedOr(commands[twin1], MIDDLESPLIT | SCHEDULED, command1);
+					Schedule(command0, command1, twin0, twin1);
+
+					return;
+				}
+				else
+					target0 = twin0;
+			}
 		}
-    }
-		
-	uint reserve = 0;
-	reserve += (thisCommand & SCHEDULED) == 0;
-	reserve += (twinCommand & SCHEDULED) == 0;
-	uint idx = 0;
-	InterlockedAdd(counters[SplitCounter], reserve, idx);
-
-	if ((thisCommand & SCHEDULED) == 0)
-		SplitList[idx++] = id;
-	if ((twinCommand & SCHEDULED) == 0)
-		SplitList[idx++] = bisectorNeighbors.twin;
-
-	const uint maxAllocation = 3 * d + 4;
-}
-
-
-void AllocateForSplit(const uint id, const uint command)
-{
-	if ((command & SPLITCOMMANDMASK) == MIDDLESPLIT)
-	{
-		const uint reserve = Reserve(cbt, 1);
-		uint3 allocations;
-		allocations.x = reserve;
-		allocations.y = 0xffffffff;
-		allocations.z = 0xffffffff;
-		allocationTable[id] = allocations;
 	}
-	if ((command & SPLITCOMMANDMASK) == LEFTSPLIT || (command & SPLITCOMMANDMASK) == RIGHTSPLIT)
+	if (d > 0 && debug == 2)
 	{
-		const uint reserve = Reserve(cbt, 2);
+		uint64_t mask = ~0x01;
+		const Neighborset ns = neighbors[id];
+		bool bit = b & 0x01;
 
-		uint3 allocations;
-		allocations.x = reserve + 0;
-		allocations.y = reserve + 1;
-		allocations.z = 0xffffffff;
-		allocationTable[id] = allocations;
-	}
-	if ((command & SPLITCOMMANDMASK) == DOUBLESPLIT)
-	{
-		const uint reserve = Reserve(cbt, 3);
+		const uint n0 = id;
+		const uint n1 = bit ? ns.prev : ns.next;
+		const uint n2 = bit ? ns.next : ns.prev;
 
-		uint3 allocations;
-		allocations.x = reserve + 0;
-		allocations.y = reserve + 1;
-		allocations.z = reserve + 2;
-	    allocationTable[id] = allocations;
+		if (n1 == INVALIDALLOCATION)
+			return;
+
+		uint64_t bs0 = bisectors[n0];
+		uint64_t bs1 = bisectors[n1];
+
+		if (bs0 / 2 == bs1 / 2 && !bit)
+		{
+			if (n2 == INVALIDALLOCATION)
+			{
+				uint index = 0xffffffff;
+				InterlockedAdd(counters[MergeCounter], 1, index);
+				InterlockedOr(commands[n0], MERGEEDGE | MERGE);
+
+				MergeList[4 * index + 0] = n0;
+				MergeList[4 * index + 1] = n1;
+				MergeList[4 * index + 2] = INVALIDALLOCATION;
+				MergeList[4 * index + 3] = INVALIDALLOCATION;
+			}
+#if 1
+			else if (n0 < n1 && n0 < n2)
+			{
+				const uint n3 = bit ? neighbors[n2].next : neighbors[n2].prev;
+
+				if (n0 < n3)
+                {
+					InterlockedOr(commands[id], MERGEQUAD);
+					
+                    if (!bit)
+                    {
+                        uint index = 0xffffffff;
+                        InterlockedAdd(counters[MergeCounter], 1, index);
+                        MergeList[4 * index + 0] = n0;
+                        MergeList[4 * index + 1] = n1;
+                        MergeList[4 * index + 2] = n2;
+                        MergeList[4 * index + 3] = n3;
+                    }
+				}
+				else
+			    	InterlockedOr(commands[n0], MERGE);
+			}
+#endif
+		}
+		else
+			InterlockedOr(commands[n0], MERGE);
 	}
 }
 
@@ -219,14 +306,12 @@ void ReserveMain(const uint3 XYZ : SV_DispatchThreadID)
 	if (XYZ.x >= count)
 		return;
 
-	const uint id					= SplitList[XYZ.x];
+	const uint id = SplitList[XYZ.x];
 
 	if (id == INVALIDALLOCATION)
 		return;
 
-	const uint command				= commands[id];
-
-	AllocateForSplit(id, command);
+	allocationTable[id] = Allocate(cbt, XYZ.x);
 }
 
 Neighborset EmptyNeighborset()
@@ -244,10 +329,16 @@ Neighborset EvaluateNeighborN0(in const Neighborset parentNeighborSet, in const 
 {
 	Neighborset neighborSet;
 	neighborSet.twin = parentNeighborSet.prev;
-	neighborSet.next = pair;					
-	neighborSet.prev = parentNeighborSet.twin; // correct neighbor pointer unknown!
+	neighborSet.next = pair; // correct neighbor pointer unknown!
 
-	return neighborSet;
+	if (parentNeighborSet.twin != INVALIDALLOCATION)
+	{
+		neighborSet.prev = allocationTable[parentNeighborSet.twin];
+	}
+    else
+		neighborSet.prev = INVALIDALLOCATION;
+
+    return neighborSet;
 }
 
 Neighborset EvaluateNeighborN1(in const Neighborset parentNeighborSet, in const uint pair, const uint thisIdx)
@@ -260,19 +351,10 @@ Neighborset EvaluateNeighborN1(in const Neighborset parentNeighborSet, in const 
 	return neighborSet;
 }
 
-Neighborset CalculateNeighborTwinN0(Neighborset staleNeighborSet, uint newPair)
-{
-	return EmptyNeighborset();
-}
-
-Neighborset CalculateNeighborTwinN1(Neighborset staleNeighborSet, uint newPair)
-{
-	return EmptyNeighborset();
-}
 
 [[fk::RootSignature(id=rootsig1)]]
 [numThreads(GROUPSIZE, 1, 1)]
-void BisectMain(uint3 XYZ : SV_DispatchThreadID) // Realize allocations, change reserves in the allocationTable into allocations
+void BisectMain(const uint3 XYZ : SV_DispatchThreadID) // Realize allocations, change reserves in the allocationTable into allocations
 {
 	if (XYZ.x >= count)
 		return;
@@ -291,117 +373,13 @@ void BisectMain(uint3 XYZ : SV_DispatchThreadID) // Realize allocations, change 
 	{
 		const uint64_t bisector				= bisectors[id];
 		const Neighborset parentNeighbors	= neighbors[id];
-		const uint3 reserve					= allocationTable[id];
-		const uint newNeighbor				= Allocate(cbt, reserve.x);
+		const uint newNeighbor				= allocationTable[id];
 
 		bisectors[id]			= bisector * 2;
 		bisectors[newNeighbor]	= bisector * 2 + 1;
 		neighbors[id]			= EvaluateNeighborN0(parentNeighbors, newNeighbor, id);
 		neighbors[newNeighbor]	= EvaluateNeighborN1(parentNeighbors, id, newNeighbor);
-
-		allocationTable[id] = uint3(newNeighbor, INVALIDALLOCATION, INVALIDALLOCATION);
 	}
-	else if (command == RIGHTSPLIT)
-    {
-        const uint64_t    bisector        = bisectors[id];
-        const Neighborset parentNeighbors = neighbors[id];
-        const uint3       reserve         = allocationTable[id];
-        const uint        neighbor0       = Allocate(cbt, reserve.x);
-        const uint        neighbor1       = Allocate(cbt, reserve.y);
-
-        bisectors[id]        = (bisector * 2 + 0);
-        bisectors[neighbor0] = (bisector * 2 + 1) * 2 + 0;
-        bisectors[neighbor1] = (bisector * 2 + 1) * 2 + 1;
-
-        Neighborset ns0		= EvaluateNeighborN0(parentNeighbors, neighbor0, id);
-        Neighborset ns1		= EvaluateNeighborN1(parentNeighbors, id, neighbor0);
-
-        neighbors[id]        = ns0;
-        neighbors[neighbor0] = EvaluateNeighborN0(ns1, neighbor1, neighbor0);
-        neighbors[neighbor1] = EvaluateNeighborN1(ns1, neighbor0, neighbor1);
-
-        allocationTable[id] = uint3(neighbor0, neighbor1, INVALIDALLOCATION);
-	}
-	else if (command == LEFTSPLIT)
-	{
-		const uint64_t	  bisector		  = bisectors[id];
-        const Neighborset parentNeighbors = neighbors[id];
-        const uint3       reserve         = allocationTable[id];
-        const uint        neighbor0       = Allocate(cbt, reserve.x);
-        const uint        neighbor1       = Allocate(cbt, reserve.y);
-		
-        bisectors[id]        = (bisector * 2 + 1);
-        bisectors[neighbor0] = (bisector * 2 + 0) * 2 + 0;
-        bisectors[neighbor1] = (bisector * 2 + 0) * 2 + 1;
-        neighbors[id]        = EmptyNeighborset();
-        neighbors[neighbor0] = EmptyNeighborset();
-		neighbors[neighbor1] = EmptyNeighborset();
-		allocationTable[id]  = uint3(INVALIDALLOCATION, INVALIDALLOCATION, INVALIDALLOCATION);
-	}
-	else if (command == DOUBLESPLIT)
-	{
-		return;
-		const uint64_t    bisector		  = bisectors[id];
-        const Neighborset parentNeighbors = neighbors[id];
-        const uint3       reserve         = allocationTable[id];
-        const uint        neighbor0       = Allocate(cbt, reserve.x);
-        const uint        neighbor1       = Allocate(cbt, reserve.y);
-        const uint        neighbor2       = Allocate(cbt, reserve.z);
-
-        bisectors[id]        = (bisector * 2 + 0) * 2 + 0;
-        bisectors[neighbor0] = (bisector * 2 + 0) * 2 + 1;
-        bisectors[neighbor1] = (bisector * 2 + 1) * 2 + 0;
-        bisectors[neighbor2] = (bisector * 2 + 1) * 2 + 1;
-        neighbors[id]        = EmptyNeighborset();
-        neighbors[neighbor0] = EmptyNeighborset();
-        neighbors[neighbor1] = EmptyNeighborset();
-		neighbors[neighbor2] = EmptyNeighborset();
-        allocationTable[id]  = uint3(neighbor0, neighbor1, neighbor2);
-	}
-}
-
-void UpdateNeighboars(in const uint id, in const uint parent)
-{
-	if (id == INVALIDALLOCATION)
-		return;
-
-	const Neighborset bisectorNeighbors = neighbors[id];
-	
-	if (bisectorNeighbors.twin != INVALIDALLOCATION)
-	{
-		const Neighborset n = neighbors[bisectorNeighbors.twin];
-		if (n.twin == parent)
-			neighbors[bisectorNeighbors.twin].twin = id;
-		if (n.next == parent)
-			neighbors[bisectorNeighbors.twin].next = id;
-		if (n.prev == parent)
-			neighbors[bisectorNeighbors.twin].prev = id;
-	}
-	if (bisectorNeighbors.next != INVALIDALLOCATION)
-	{
-		const Neighborset n = neighbors[bisectorNeighbors.next];
-		if (n.twin == parent)
-			neighbors[bisectorNeighbors.next].twin = id;
-		if (n.next == parent)
-			neighbors[bisectorNeighbors.next].next = id;
-		if (n.prev == parent)
-			neighbors[bisectorNeighbors.next].prev = id;
-	}
-	if (bisectorNeighbors.prev != INVALIDALLOCATION)
-	{
-		const Neighborset n = neighbors[bisectorNeighbors.prev];
-		if (n.twin == parent)
-			neighbors[bisectorNeighbors.prev].twin = id;
-		if (n.next == parent)
-			neighbors[bisectorNeighbors.prev].next = id;
-		if (n.prev == parent)
-			neighbors[bisectorNeighbors.prev].prev = id;
-	}
-}
-
-void Adjust(uint c, uint ID, uint thisID)
-{
-    
 }
 
 void AdjustNeighbor(in const uint neighborID, in const uint staleID, in const uint thisID)
@@ -410,6 +388,12 @@ void AdjustNeighbor(in const uint neighborID, in const uint staleID, in const ui
 
 	if (N_ns.prev == staleID)
 		neighbors[neighborID].prev = thisID;
+        
+	if (N_ns.next == staleID)         
+		neighbors[neighborID].next = thisID;
+
+	if (N_ns.twin == staleID)         
+		neighbors[neighborID].twin = thisID;
 }
 
 [[fk::RootSignature(id=rootsig1)]]
@@ -424,113 +408,205 @@ void NeighborUpdateMain(const uint3 XYZ : SV_DispatchThreadID)
 	if (id == INVALIDALLOCATION)
 		return;
 
-    const uint3 allocations = allocationTable[id];
+    const uint a = allocationTable[id];
 
-    for (uint i = 0; i < 3; i++)
-    {
-        const uint a = allocations[i];
-		if (a == INVALIDALLOCATION)
-			return;
+	if (a == INVALIDALLOCATION)
+		return;
 
-        Neighborset ns = neighbors[a];
-        if (ns.twin != INVALIDALLOCATION && ns.twin != id)
-        {
-            uint c = commands[ns.twin];
-            if (isSplit(c))
-            {
-				InterlockedAdd(counters[10], 1);
+    Neighborset ns = neighbors[a];
+    if (ns.twin != INVALIDALLOCATION && ns.twin != id)
+        AdjustNeighbor(ns.twin, id, a);
+}
 
-                switch (c & SPLITCOMMANDMASK)
-                {
-                case MIDDLESPLIT:
-                    InterlockedAdd(counters[10], 2);
-                    break;
-                case LEFTSPLIT:
-                    InterlockedAdd(counters[10], 4);
-                    break;
-                case RIGHTSPLIT:
-                    {
-                        InterlockedAdd(counters[10], 1);
-                    }
-                    break;
-                case DOUBLESPLIT:
-                    InterlockedAdd(counters[10], 5);
-                    break;
-                }
-            }
-            else
-                AdjustNeighbor(ns.twin, id, a);
-        }
-		if (ns.next != INVALIDALLOCATION && ns.next != id)
-		{
-			uint c = commands[ns.next];
-			if (isSplit(c))
-			{
-				InterlockedAdd(counters[10], 1);
+[[fk::RootSignature(id=rootsig1)]]
+[numThreads(GROUPSIZE, 1, 1)]
+void DecodeMain(const uint3 XYZ : SV_DispatchThreadID)
+{
+}
 
-				switch (c & SPLITCOMMANDMASK)
-				{
-					case MIDDLESPLIT:
-						AdjustNeighbor(ns.next, id, a);
-						break;
-					case LEFTSPLIT:
-						InterlockedAdd(counters[10], 6);
+uint GetPair(in const Neighborset ns, in const uint64_t b)
+{
+	uint pair = 0xffffffff;
+	if ((bisectors[ns.prev] / 2) == (b / 2))
+	{
+		pair = ns.prev;
+	}
+	else if ((bisectors[ns.next] / 2) == (b / 2))
+	{
+		pair = ns.next;
+	}
 
-						break;
-					case RIGHTSPLIT:
-                    {
-                        AdjustNeighbor(allocationTable[ns.next][0], id, a);
-                    }	break;
-					case DOUBLESPLIT:
-						InterlockedAdd(counters[10], 7);
-						break;
-				}
-			}
-			else
-				AdjustNeighbor(ns.next, id, allocations.x);
-		}
-		if (ns.prev != INVALIDALLOCATION && ns.prev != id)
-		{
-			uint c = commands[ns.prev];
-			if (isSplit(c))
-			{
-				InterlockedAdd(counters[10], 1);
+	return pair;
+}
 
-				switch (c & SPLITCOMMANDMASK)
-				{
-					case MIDDLESPLIT:
-						InterlockedAdd(counters[10], 5);
+void EvaluateParentNeighbors_EDGE(
+    in const uint			n0,
+    in const uint			n1,
+    in const Neighborset	ns0,
+    in const Neighborset	ns1)
+{
+	uint next = ns1.twin;
+	uint prev = ns0.twin;
+	neighbors[n0].next = next;
+	neighbors[n0].prev = prev;
+	neighbors[n0].twin = ns1.next;
 
-						break;
-					case LEFTSPLIT:
-						InterlockedAdd(counters[10], 6);
+	if (neighbors[next].prev == n1)
+		neighbors[next].prev = n0;
+	else
+	{
+		neighbors[next].twin = n0;
+	}
 
-						break;
-					case RIGHTSPLIT:
-                    {
-						AdjustNeighbor(allocationTable[ns.prev][0], id, a);
-					}
-					break;
-					case DOUBLESPLIT:
-						InterlockedAdd(counters[10], 7);
-						break;
-				}
-			}
-			else
-				AdjustNeighbor(ns.prev, id, a);
-		}
+	if (neighbors[prev].next == n0)
+	{
+		neighbors[prev].next == n0;
+	}
+	else
+	{
+		neighbors[prev].twin = n0;
 	}
 }
 
+
+void EvaluateParentNeighbors_QUAD(
+    in const uint n0,
+    in const uint n1,
+    in const uint n2,
+    in const uint n3)
+{
+	uint next = neighbors[n1].twin;
+	uint prev = neighbors[n0].twin;
+	neighbors[n0].next = next;
+	neighbors[n0].prev = prev;
+	neighbors[n0].twin = neighbors[n1].next;
+
+	if (neighbors[next].prev == n1)
+		neighbors[next].prev = n0;
+	else
+	{
+		neighbors[next].twin = n0;
+	}
+
+	if (neighbors[prev].next == n0)
+	{
+		neighbors[prev].next == n0;
+	}
+	else
+	{
+		neighbors[prev].twin = n0;
+	}
+}
+
+
 [[fk::RootSignature(id=rootsig1)]]
 [numThreads(GROUPSIZE, 1, 1)]
-void DecodeMain(uint3 XYZ : SV_DispatchThreadID)
+void MergeMain(const uint3 XYZ : SV_DispatchThreadID)
 {
+	if (XYZ.x >= count)
+		return;
+
+	const uint n0		= MergeList[XYZ.x * 4 + 0];
+    const uint n1		= MergeList[XYZ.x * 4 + 1];
+
+	GroupMemoryBarrierWithGroupSync();
+	
+	const uint			command0	= commands[n0];
+	
+	if ((command0 & MERGEEDGE) == MERGEEDGE)
+	{
+		const uint command1 = commands[n1];
+
+		if ((command1 & MERGE) == MERGE)
+		{
+			const uint64_t b = bisectors[n0];
+
+			const Neighborset ns0	= neighbors[n0];
+			const Neighborset ns1	= neighbors[n1];
+
+			bisectors[n0] = b / 2;
+
+			EvaluateParentNeighbors_EDGE(n0, n1, ns0, ns1);
+
+			Free(cbt, n1);
+		}
+	}
+#if 1
+	else if ((command0 & MERGEQUAD) == MERGEQUAD)
+	{
+	    const uint n2		= MergeList[XYZ.x * 4 + 2];
+	    const uint n3		= MergeList[XYZ.x * 4 + 3];
+	    const uint command1 = commands[n1];
+		const uint command2 = commands[n2];
+		const uint command3 = commands[n3];
+
+		if ((command1 & MERGE) == MERGE && (command2 & MERGE) == MERGE && (command3 & MERGE) == MERGE)
+		{
+			const uint64_t b0 = bisectors[n0];
+			const uint64_t b2 = bisectors[n2];
+			
+			bisectors[n0] = b0 / 2;
+			bisectors[n2] = b2 / 2;
+			
+			EvaluateParentNeighbors_QUAD(n0, n1, n2, n3);
+			
+			Free(cbt, n1);
+			Free(cbt, n3);
+		}
+	}
+#endif
 }
 
 [[fk::RootSignature(id=rootsig1)]]
 [numThreads(GROUPSIZE, 1, 1)]
-void MergeMain(uint3 XYZ : SV_DispatchThreadID)
+void MergeNeighborsMain(const uint3 XYZ : SV_DispatchThreadID)
 {
-}
+	if (XYZ.x >= count)
+		return;
 
+	const uint			n0	= MergeList[XYZ.x * 4 + 0];
+	const uint			n1  = MergeList[XYZ.x * 4 + 1];
+	const Neighborset	ns0	= neighbors[n0];
+	const uint64_t		b	= bisectors[n0];
+
+	GroupMemoryBarrierWithGroupSync();
+	
+	const uint command0		= commands[n0];
+	const uint command1		= commands[n1];
+	
+	if ((command0 & MERGEEDGE) == MERGEEDGE && (command0 & MERGE) == MERGE && (command1 & MERGE) == MERGE)
+	{
+		bisectors[n1] = 0;
+		neighbors[n1] = EmptyNeighborset();
+		//
+		//AdjustNeighbor(ns0.twin, n1, n0);
+		//AdjustNeighbor(ns0.next, n1, n0);
+		//AdjustNeighbor(ns0.prev, n1, n0);
+		//
+		//
+		//AdjustNeighbor(ns1.twin, n1, n0);
+		//AdjustNeighbor(ns1.next, n1, n0);
+		//AdjustNeighbor(ns1.prev, n1, n0);
+		//
+		bisectors[n1] = 0xffffffffffffffff;
+		return;
+	}
+
+#if 1
+	const uint n2 = MergeList[XYZ.x * 4 + 2];
+	const uint n3 = MergeList[XYZ.x * 4 + 3];
+	const uint command2 = commands[n2];
+    const uint command3 = commands[n3];
+
+	if ((command0 & MERGEQUAD) && 
+	    (command0 & MERGE) == MERGE && (command1 & MERGE) == MERGE  &&
+		(command2 & MERGE) == MERGE && (command3 & MERGE) == MERGE
+	    )
+	{
+		bisectors[n1] = 0;
+		bisectors[n3] = 0;
+		neighbors[n1] = EmptyNeighborset();
+		neighbors[n3] = EmptyNeighborset();
+	}
+#endif
+}
