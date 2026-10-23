@@ -104,7 +104,7 @@ void CreateWireframeArgs(float4 xyz0, float4 xyz1, float4 xyz2, out float3 d)
 }
 
 [[fk::RootSignature(id=rootsig1)]]
-VMain_out DrawHEVMain(uint ID : SV_VertexID)
+VMain_out DrawHEVMain(uint vertexID : SV_VertexID)
 {
 	static float3 colors[] =
 	{
@@ -134,7 +134,9 @@ VMain_out DrawHEVMain(uint ID : SV_VertexID)
 	    );
 
 
-	uint32_t id = DecodeBitIdx(cbt, ALLOCATORDEPTH, ID / 3);
+	const uint primitiveID = vertexID / 3;
+	const uint cornerID = vertexID % 3;
+	const uint32_t id = DecodeBitIdx(cbt, ALLOCATORDEPTH, primitiveID);
 	uint64_t b	= bisectors[id];
 
 	if (b == 0)
@@ -149,13 +151,13 @@ VMain_out DrawHEVMain(uint ID : SV_VertexID)
 	const uint64_t	end			= (b >> d);
 	const uint64_t	halfEdgeID	= end - (1 << depth0);
 
-	if (halfEdgeID > 23)
-	{
-		VMain_out OUT;
-		OUT.position	= float4(0, 0, 0, halfEdgeID);
-		OUT.color		= float4(0, 0, 0, d);
-		return OUT;
-	}
+	//if (halfEdgeID > 23)
+	//{
+	//	VMain_out OUT;
+	//	OUT.position	= float4(0, 0, 0, halfEdgeID);
+	//	OUT.color		= float4(0, 0, 0, d);
+	//	return OUT;
+	//}
 
 	uint i0 = indexes[(3 * halfEdgeID + 0)];
 	uint i1 = indexes[(3 * halfEdgeID + 1)];
@@ -181,37 +183,39 @@ VMain_out DrawHEVMain(uint ID : SV_VertexID)
 	}
 
 	float3x3 posM =
-		mul(m,
 		    float3x3(
 				vertexBuffer[i0].xyz,
 				vertexBuffer[i1].xyz,
-				vertexBuffer[i2].xyz));
+				vertexBuffer[i2].xyz);
 
-
-	const float3 finalPos	= (posM[ID % 3]);
+	const float3 finalPos	= (posM[cornerID]);
 	const float3 o			= SubtractDemote(posLow, posHigh, CameraPOSl, CameraPOSh);
 	
-    float3 POS_WS[3];
-	POS_WS[0] = mul(WT, float4(posM[0], 1));
-	POS_WS[1] = mul(WT, float4(posM[1], 1));
-	POS_WS[2] = mul(WT, float4(posM[2], 1));
+    float3x3 POS_MS;
+	POS_MS[0] = mul(View, float4(mul(WT, float4(posM[0], 1)) + o, 1));
+	POS_MS[1] = mul(View, float4(mul(WT, float4(posM[1], 1)) + o, 1));
+	POS_MS[2] = mul(View, float4(mul(WT, float4(posM[2], 1)) + o, 1));
 	
-	float4 POS_RS[3];
-    POS_RS[0] = mul(PV, float4(POS_WS[0] + o, 1));
-    POS_RS[1] = mul(PV, float4(POS_WS[1] + o, 1));
-	POS_RS[2] = mul(PV, float4(POS_WS[2] + o, 1));
+	const float3x3 POS_RS = mul(m, POS_MS);
 
+	float4 POS_PS[3];
+	POS_PS[0] = mul(Proj, float4(POS_RS[0], 1.0f));
+	POS_PS[1] = mul(Proj, float4(POS_RS[1], 1.0f));
+	POS_PS[2] = mul(Proj, float4(POS_RS[2], 1.0f));
+	
 	VMain_out OUT;
-	OUT.position = POS_RS[ID % 3];
+	OUT.position	= POS_PS[cornerID];
+	//OUT.color		= float4(colors[(halfEdgeID / 4) % 3], halfEdgeID / 3);
 	//OUT.color = float4(0.5f, 0.5f, 0.5f, 1) * saturate((32.0f - d) * 32.0f);
 	//OUT.color = float4(colors[(ID / 3) % 9], ID / 3); //float4(colors[ID % 3], ID / 3);
-	OUT.color = float4(colors[d % 9], ID / 3); //float4(colors[ID % 3], ID / 3);
-	//OUT.color = float4(colors[ID % 3], ID / 3);
-	//OUT.color = float4(float3(1, 1, 1) * (ID / 3) / 64, ID / 3);
+	//OUT.color = float4(colors[d % 9], id); //float4(colors[ID % 3], ID / 3);
+	OUT.color = float4(colors[id % 9], id);
+	//OUT.color = float4(float3(1, 1, 1), id);
+
 	float3 d0;
-	CreateWireframeArgs(POS_RS[0], POS_RS[1], POS_RS[2], d0);
+	CreateWireframeArgs(POS_PS[0], POS_PS[1], POS_PS[2], d0);
 	OUT.d = float3(0, 0, 0);
-	OUT.d[ID % 3] = d0[ID % 3];
+	OUT.d[cornerID] = d0[cornerID];
 
     return OUT;
 }
@@ -221,7 +225,8 @@ float4 DrawHEPMain(VMain_out IN) : SV_TARGET
 {
 	const float d = min(IN.d[0], min(IN.d[1], IN.d[2])) / 2.0f;
 	const float I = exp2(-2 * d * d);
-	
+
+	//return float4(1, 1, 1, 1);
 	return float4(0.01f, 0.01f, 0.01f, 1) * I +
 			IN.color * (1.0 - I);
 }

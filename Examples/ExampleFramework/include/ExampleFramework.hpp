@@ -51,6 +51,7 @@ namespace FlexKit
 		const char* windowName = "Example";
 		bool debugMode = false;
 		bool fullscreen = false;
+		bool vsync = true;
 	};
 
     void	InitiateExampleFramework(const ExampleDescription&);

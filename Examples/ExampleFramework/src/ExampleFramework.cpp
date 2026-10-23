@@ -177,7 +177,7 @@ namespace FlexKit
 		{
 			fkApp->GetCore().FPSLimit	= 144;
 			fkApp->GetCore().FrameLock	= false;
-			fkApp->GetCore().vSync		= false;
+			fkApp->GetCore().vSync		= desc.vsync;
 
 			exampleState = &fkApp->PushState<BaseExampleState>(desc);
 		}

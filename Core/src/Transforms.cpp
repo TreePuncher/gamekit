@@ -1284,6 +1284,20 @@ namespace FlexKit
 	/************************************************************************************************/
 
 
+	void Roll(GameObject& go, float theta)
+	{
+		return Apply(go,
+			[&](SceneNodeView& node)
+			{
+				return node.Roll(theta);
+			}
+		);
+	}
+
+
+	/************************************************************************************************/
+
+
 	Quaternion GetOrientation(GameObject& go)
 	{
 		return Apply(go,

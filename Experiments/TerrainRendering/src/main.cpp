@@ -145,7 +145,7 @@ struct TerrainRenderingState : ExampleState
         cameraObj               { &AllocateGameObject() },
         planetObj               { &AllocateGameObject() },
 
-        heMesh                  { LoadHalfEdgeMesh(R"(assets\testTriangle.obj)", GetAllocator()) },
+        heMesh                  { LoadHalfEdgeMesh(R"(assets\testCube.obj)", GetAllocator()) },
         runOnceQueue            { GetAllocator() }
     {
         std::println("Creating scene!");
@@ -163,7 +163,11 @@ struct TerrainRenderingState : ExampleState
         auto planetNode         = GetZeroedNode();
         auto& planetView        = planetObj->AddView<PlanetView>();
         auto& planetNodeView    = planetObj->AddView<SceneNodeView>(planetNode);
-        planetNodeView.TranslateWorld({ offset, offset - 1.5, 0 });
+        //planetNodeView.TranslateWorld({ offset, offset - 1.5, 0 });
+        planetNodeView.TranslateWorld({ offset, offset, 0 });
+
+        //Roll(*planetObj, pi / 2.0f);
+        Yaw(*planetObj, pi);
 
         runOnceQueue.push_back(
             [this](FrameGraph& frameGraph)
@@ -211,8 +215,6 @@ struct TerrainRenderingState : ExampleState
                 IndirectDrawDescription::Draw()
             },
             GetAllocator());
-
-        SetVSync(true);
     }
 
     ~TerrainRenderingState()
@@ -226,7 +228,7 @@ struct TerrainRenderingState : ExampleState
     UpdateTask* Update(EngineCore& core, UpdateDispatcher& dispatcher, double dt) override
     {
         a = Clock.now();
-        //Yaw(*planetObj, dt / 2.0f);
+        Yaw(*planetObj, dt / 2.0f);
 
         return nullptr;
     }
@@ -238,8 +240,8 @@ struct TerrainRenderingState : ExampleState
 
 #if 1
         ImGui::SetNextWindowPos({ 0, 0 });
-        ImGui::SetNextWindowSize({ 1280, 200});
-        if (ImGui::Begin("Info", nullptr, ImGuiWindowFlags_NoResize))
+        //ImGui::SetNextWindowSize({ 1280, 200});
+        if (ImGui::Begin("Info", nullptr))
         {
 #if _DEBUG
             ImGui::Text("Debug build");
@@ -253,12 +255,21 @@ struct TerrainRenderingState : ExampleState
                 "Decimate"
             };
              
+#if _DEBUG
             ImGui::Combo("SubDiv Mode", (int*)&mode, modeTexts, 3);
+
+            if (captureSimplify)
+                ImGui::Text("Capturing next simplify");
+            else
+                ImGui::Text("Press O to capture");
 
             if (update)
                 ImGui::Text("Updating Bisectors");
             else
                 ImGui::Text("Press P to enable mesh updates.");
+#endif
+
+            ImGui::Text("Press K to decimate, L to simplify");
 
             ImGui::Text("FPS: %u", GetFPS());
             ImGui::Text("FPS Time: %f ms", 1000.0f / GetFPS());
@@ -306,8 +317,12 @@ struct TerrainRenderingState : ExampleState
         frameGraph.AddMemoryPool(worldRender.UAVTexturePool);
 
         if (update)
+        {
             UpdateHEMesh(frameGraph, transformUpdate);
+            update = !update;
+        }
         
+
         DrawHEMesh(frameGraph, transformUpdate);
 
         return nullptr;
@@ -431,6 +446,7 @@ struct TerrainRenderingState : ExampleState
                 ctx.BeginEvent_DEBUG("Merge");
                 ctx.AddUAVBarrier(heMesh.neighborBuffer, -1, DeviceLayout::Unknown, Sync_Compute, Sync_Compute);
                 ctx.AddUAVBarrier(heMesh.bisectorBuffer, -1, DeviceLayout::Unknown, Sync_Compute, Sync_Compute);
+                ctx.AddUAVBarrier(heMesh.cbtBuffer.GetBuffer(), -1, DeviceLayout::Unknown, Sync_Compute, Sync_Compute);
                 DoUpdate(MERGEPSO, 20);
                 ctx.AddUAVBarrier(heMesh.bisectorBuffer, -1, DeviceLayout::Unknown, Sync_Compute, Sync_Compute);
                 ctx.AddUAVBarrier(heMesh.neighborBuffer, -1, DeviceLayout::Unknown, Sync_Compute, Sync_Compute);
@@ -502,18 +518,17 @@ struct TerrainRenderingState : ExampleState
             });
     }
 
-#define CAPTURE 1
-
     void PostDraw(EngineCore& core, double dt) override final
     {
         worldRender.passHistories.GetHistory(GetRenderSystem(), activeCamera)->EndFrame();
         b = Clock.now();
         d = std::chrono::duration_cast<std::chrono::microseconds>(b - a);
 
-#if CAPTURE
-        if (mode == TessellationMode::Decimate)
+        if (captureSimplify)
+        {
             PIXEndCapture(false);
-#endif
+            captureSimplify = false;
+        }
         if (mode != TessellationMode::None)
             mode = TessellationMode::None;
     }
@@ -533,12 +548,22 @@ struct TerrainRenderingState : ExampleState
        else if (evt.InputSource == Event::InputType::Keyboard && evt.mData1.mKC[0] == KC_L && evt.Action == Event::InputAction::Release)
        {
             mode = TessellationMode::Decimate;
-#if CAPTURE
-            PIXBeginCapture(PIX_CAPTURE_GPU, nullptr);
-            std::this_thread::sleep_for(std::chrono::milliseconds{ 100 });
-#endif
+            if (captureSimplify)
+            {
+                PIXBeginCapture(PIX_CAPTURE_GPU, nullptr);
+                std::this_thread::sleep_for(std::chrono::milliseconds{ 100 });
+            }
             return true;
         }
+       else if (evt.InputSource == Event::InputType::Keyboard && evt.mData1.mKC[0] == KC_O && evt.Action == Event::InputAction::Release)
+       {
+            update = true;
+            captureSimplify = true;
+
+            PIXBeginCapture(PIX_CAPTURE_GPU, nullptr);
+            std::this_thread::sleep_for(std::chrono::milliseconds{ 100 });
+            return true;
+       }
 
         return false;
     }
@@ -569,7 +594,9 @@ struct TerrainRenderingState : ExampleState
 
     RunOnceQueue<void(FrameGraph&)> runOnceQueue;
 
-    bool update = true;
+    bool update             = false;
+    bool captureSimplify    = false;
+
     enum class TessellationMode
     {
         None        = 0,
@@ -590,5 +617,5 @@ struct TerrainRenderingState : ExampleState
 int main()
 {
     std::println("starting!");
-    return RunExample<TerrainRenderingState>(ExampleDescription{ .WH = { 1920, 1080 }, .windowName = "Basic Terrain Rendering!", .debugMode = false, .fullscreen = false });
+    return RunExample<TerrainRenderingState>(ExampleDescription{ .WH = { 1920, 1080 }, .windowName = "Basic Terrain Rendering!", .debugMode = false, .fullscreen = false, .vsync = false });
 }

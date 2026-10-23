@@ -3955,9 +3955,9 @@ namespace FlexKit
 		}
 
 
-		VectorType& Row(const size_t columnIdx)	noexcept
+		VectorType& Row(const size_t rowIdx)	noexcept
 		{
-			return rows[columnIdx];
+			return rows[rowIdx];
 		}
 
 		const VectorType& Row(const size_t rowIdx) const noexcept

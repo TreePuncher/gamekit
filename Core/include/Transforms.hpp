@@ -243,6 +243,7 @@ namespace FlexKit
 
 	void		Pitch(GameObject& go, float theta);
 	void		Yaw(GameObject& go, float theta);
+	void		Roll(GameObject& go, float theta);
 
 	Quaternion	GetOrientation(GameObject& go);
 	Quaternion	GetOrientationLocal(GameObject& go);
