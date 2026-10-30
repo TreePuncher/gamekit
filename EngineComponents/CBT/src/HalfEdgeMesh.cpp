@@ -73,8 +73,10 @@ namespace FlexKit
 	/************************************************************************************************/
 
 
-    HalfEdgeMesh LoadHalfEdgeMesh(const std::filesystem::path& path, iAllocator& allocator)
+    HalfEdgeMesh LoadHalfEdgeMesh(std::string_view strPath, iAllocator& allocator)
     {
+		const std::filesystem::path& path{ strPath };
+
 		std::println("Loading Mesh: {}!", path.string());
 
 		ModifiableShape shape = LoadObjIntoShape(path);
@@ -84,7 +86,7 @@ namespace FlexKit
 		Vector<uint>		faceLookupBuffer{ allocator };
 
 		auto& renderSystem = IRenderSystem::GetInstance();
-		out.cbtBuffer.Initialize({ .maxDepth = 16 });
+		out.cbtBuffer.Initialize({ .maxDepth = 17 });
 
 		halfEdges.reserve(shape.wEdges.size());
 		for (const auto&& [idx, edge] : std::views::enumerate(shape.wEdges))
@@ -189,8 +191,8 @@ namespace FlexKit
 			}
 		}
 
-		out.bisectorBuffer	= renderSystem.CreateGPUResource(GPUResourceDesc::UAVResource(sizeof(Bisector) * uint32_t(1 << 16)));
-		out.neighborBuffer	= renderSystem.CreateGPUResource(GPUResourceDesc::UAVResource(sizeof(BisectorNeighbors) * uint32_t(1 << 16)));
+		out.bisectorBuffer	= renderSystem.CreateGPUResource(GPUResourceDesc::UAVResource(sizeof(Bisector) * uint32_t(1 << 17)));
+		out.neighborBuffer	= renderSystem.CreateGPUResource(GPUResourceDesc::UAVResource(sizeof(BisectorNeighbors) * uint32_t(1 << 17)));
 
 
 		const size_t edgeByteSize = sizeof(HEEdge) * shape.wEdges.size();
@@ -270,8 +272,21 @@ namespace FlexKit
 
 
     HalfEdgeMesh::HalfEdgeMesh(HalfEdgeMesh&& rhs) noexcept : 
-        cbtBuffer   { std::move(rhs.cbtBuffer) },
-        heBuffer    { std::exchange(rhs.heBuffer, InvalidHandle) } {}
+        cbtBuffer		{ std::move(rhs.cbtBuffer) },
+        heBuffer		{ std::exchange(rhs.heBuffer, InvalidHandle) } ,
+		biSectorCount	{ std::exchange(rhs.biSectorCount, 0) },
+		depthMax		{ std::exchange(rhs.depthMax, 0) },
+		depth0			{ std::exchange(rhs.depth0, 0) },
+
+		bisectorBuffer	{ std::exchange(rhs.bisectorBuffer, INVALIDHANDLE) },
+		vertexBuffer	{ std::exchange(rhs.vertexBuffer,	INVALIDHANDLE) },
+		indexBuffer		{ std::exchange(rhs.indexBuffer,	INVALIDHANDLE) },
+		neighborBuffer	{ std::exchange(rhs.neighborBuffer, INVALIDHANDLE) },
+
+		descriptorSet	{ std::exchange(rhs.descriptorSet, DescriptorRange{}) }
+	{
+		int x = 0;
+	}
 
 
 	/************************************************************************************************/
@@ -281,6 +296,18 @@ namespace FlexKit
     {
         cbtBuffer   = std::move(rhs.cbtBuffer);
         heBuffer    = std::exchange(rhs.heBuffer, InvalidHandle);
+
+		biSectorCount	= std::exchange(rhs.biSectorCount, 0);
+		depthMax		= std::exchange(rhs.depthMax, 0);
+		depth0			= std::exchange(rhs.depth0, 0);
+
+		bisectorBuffer	= std::exchange(rhs.bisectorBuffer, INVALIDHANDLE);
+		vertexBuffer	= std::exchange(rhs.vertexBuffer, INVALIDHANDLE);
+		indexBuffer		= std::exchange(rhs.indexBuffer, INVALIDHANDLE);
+		neighborBuffer	= std::exchange(rhs.neighborBuffer, INVALIDHANDLE);
+
+		descriptorSet	= std::exchange(rhs.descriptorSet, {});
+
         return *this;
     }
 

@@ -3,18 +3,21 @@
 #include "Components.hpp"
 #include "Type.hpp"
 #include "ResourceHandles.hpp"
+#include "HalfEdgeMesh.hpp"
 
 namespace FlexKit
 {
 	struct PlanetComponentData
 	{
-		float		radius;
-		NodeHandle	node;
+		float			radius;
+		NodeHandle		node;
+		uint32_t		debugMode;
+		HalfEdgeMesh    heMesh;
 	};
 
 	struct PlanetComponentEventHandler
 	{
-		static PlanetComponentData OnCreate(GameObject& gameObject);
+		static PlanetComponentData OnCreate(GameObject& gameObject, std::string_view meshPath, iAllocator&);
 
 		static void OnCreateView(GameObject& gameObject, ValueMap user_ptr, const std::byte* buffer, const size_t bufferSize, iAllocator* allocator) {}
 	};
@@ -28,12 +31,39 @@ namespace FlexKit
 	struct ExtraForwardPassInputs;
 	class RenderSystem;
 
-	constexpr PSOHandle PlanetTestPSO		= PSOHandle(GetTypeGUID(PLANETTESTPSO));
-	constexpr PSOHandle SumReductionCBTPSO	= PSOHandle(GetTypeGUID(SUMREDUCTIONCBT));
+	struct PlanetUpdate
+	{
+		FrameResourceHandle cbt;
+		FrameResourceHandle commandBuffer;
+		FrameResourceHandle set1;
+		FrameResourceHandle set2;
+		FrameResourceHandle indirectArgsBuffer;
+		FrameResourceHandle counters;
+		FrameResourceHandle allocations;
+	};
 
-	void RegisterPlanetRenderingPipelineStates(struct IRenderSystem&);
+	void RegisterPlanetRenderingPipelineStates(struct IRenderSystem&, iAllocator& tempAllocator);
+	void ReleasePlanetRenderingPipelineStates(struct IRenderSystem&);
+
 	void PlanetGBufferPass(ExtraGBufferPassInputs& inputs);
 	void PlanetTestPass(ExtraForwardPassInputs& inputs);
+
+
+	PlanetUpdate* UpdatePlanetMesh(
+	    FrameGraph&		frameGraph, 
+	    UpdateTask&		transformUpdate, 
+		GameObject&		planetObject,
+		CameraHandle	activeCamera);
+
+
+	void PlanetDrawTest(
+		FrameGraph&				frameGraph,
+		UpdateTask&				transformupdate,
+		FrameResourceHandle		commandBuffer,
+		GameObject&				object,
+		CameraHandle			activeCamera,
+		ResourceHandle			renderTarget,
+		ResourceHandle			depthTarget);
 }
 
 

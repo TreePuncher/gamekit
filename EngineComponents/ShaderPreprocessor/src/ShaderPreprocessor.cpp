@@ -1044,7 +1044,7 @@ namespace FlexKit
 				if (e == RootSignatureEntryTypes::SRV)
 					++rsbinding;
 
-			if (rsbinding != binding)
+			if (rsbinding > binding)
 			{
 				std::string errorLine = std::format("// Binding not available! Next Slot: {}", def.entries.size());
 				ctx.shader.replace(ctx.begin, ctx.end, errorLine);

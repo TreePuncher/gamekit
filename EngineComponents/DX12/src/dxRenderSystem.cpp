@@ -3666,6 +3666,15 @@ namespace dx_Internal
 	/************************************************************************************************/
 
 
+	iAllocator& dxRenderSystem::GetInternalAllocator()
+	{
+		return *allocator;
+	}
+
+
+	/************************************************************************************************/
+
+
 	void dxRenderSystem::ResetConstantBuffer(ConstantBufferHandle constantBuffer)
 	{
 		ConstantBuffers.Reset(constantBuffer);
@@ -5649,6 +5658,9 @@ namespace dx_Internal
 
 	void dxRenderSystem::ReleaseDescriptorRange(DescriptorRange range, uint64_t lock)
 	{
+		if (range.size == 0)
+			return;
+
 		descriptorHeapAllocator.Release(range, lock, directFence->GetCompletedValue());
 	}
 

@@ -57,7 +57,7 @@ namespace VK_internal
 		void SetDepthStencil(ResourceHandle DS) final;
 		void SetInputPrimitive(EInputPrimitive primitive) final;
 
-		void SetGraphicsConstantValue(size_t idx, size_t valueCount, const void* data_ptr, size_t offset) final;
+		void SetGraphicsConstantValue(size_t valueCount, const void* data_ptr, size_t offset) final;
 
 		void NullGraphicsConstantBufferView(size_t idx) final;
 		void SetGraphicsConstantBufferView(size_t idx, const ConstantBufferHandle CB, size_t Offset) final;

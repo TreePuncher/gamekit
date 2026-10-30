@@ -35,6 +35,20 @@ namespace FlexKit
 	}
 
 
+	bool IndirectLayout::IsValid() const noexcept
+	{
+		return (bool)GetIMPL();
+	}
+
+
+	void IndirectLayout::Release()
+	{
+		GetIMPL().~IIndirectLayout();
+		
+		new(internal) IIndirectLayout{};
+	}
+
+
 	IndirectLayout::operator bool() const noexcept
 	{
 		return GetIMPL();

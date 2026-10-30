@@ -1,6 +1,8 @@
+#pragma once
 #include "CBT.hpp"
 #include <ResourceHandles.hpp>
 #include <filesystem>
+
 
 namespace FlexKit
 {   /************************************************************************************************/
@@ -77,7 +79,7 @@ namespace FlexKit
 		DescriptorRange	descriptorSet;
     };
 
-    HalfEdgeMesh LoadHalfEdgeMesh(const std::filesystem::path& path, iAllocator&);
+    HalfEdgeMesh LoadHalfEdgeMesh(std::string_view, iAllocator&);
 
 
 }   /************************************************************************************************/

@@ -2125,6 +2125,8 @@ FLEXKITAPI void SetDebugName(ID3D12Object* Obj, const char* cstr, size_t size);
 		AvailableFeatures::Raytracing	GetRTFeatureLevel() const noexcept;
 		bool							RTAvailable() const noexcept;
 
+		virtual	iAllocator& GetInternalAllocator() override;
+
 		void ResetConstantBuffer(ConstantBufferHandle constant);
 		void ResetVertexBuffer(VertexBufferHandle constant);
 		void ResetQuery(QueryHandle handle);

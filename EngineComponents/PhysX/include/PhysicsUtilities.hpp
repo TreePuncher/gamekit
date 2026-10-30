@@ -1020,7 +1020,7 @@ namespace FlexKit
 	Quaternion		GetCameraControllerOrientation(GameObject& GO);
 	NodeHandle		GetCameraControllerNode(GameObject& GO);
 
-	float3			GetCameraControllerModelPosition(GameObject& GO);
+	double3			GetCameraControllerModelPosition(GameObject& GO);
 	Quaternion		GetCameraControllerModelOrientation(GameObject& GO);
 
 	void			YawCameraController(GameObject& GO, float rad);

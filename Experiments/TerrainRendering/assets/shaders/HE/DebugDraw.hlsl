@@ -1,9 +1,12 @@
 #include "CBT\CBT.hlsl"
-#define ALLOCATORDEPTH 16
+#define ALLOCATORDEPTH 17
+#define MERGECOMMANDMASK (0x20|0x10|0x08)
+#define SPLITCOMMANDMASK 0x07
 
 [[fk::BeginRootSignatureDef(id=rootsig1)]]
 [[fk::RootFlags(ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT)]]
 [[fk::DescriptorSet(SRVTexture(num=unbounded))]]
+
 
 struct BisectorNeighbors
 {
@@ -29,6 +32,7 @@ struct HalfEdgeVertex
 [[fk::StructuredBuffer(id=vertexBuffer, binding=1, type=HalfEdgeVertex)]]
 [[fk::StructuredBuffer(id=indexes, binding=2, type=uint)]]
 [[fk::StructuredBuffer(id=cbt, binding=3, type=uint)]]
+[[fk::StructuredBuffer(id=commands, binding=4, type=uint)]]
 
 [[fk::CBV(binding=0)]]
 {
@@ -76,6 +80,7 @@ struct VMain_out
 {
 	float4 position : SV_POSITION;
 	float4 color : COLOR;
+	float3 n : NORMAL;
 	float3 d : DISTANCE;
 };
 
@@ -151,13 +156,14 @@ VMain_out DrawHEVMain(uint vertexID : SV_VertexID)
 	const uint64_t	end			= (b >> d);
 	const uint64_t	halfEdgeID	= end - (1 << depth0);
 
-	//if (halfEdgeID > 23)
-	//{
-	//	VMain_out OUT;
-	//	OUT.position	= float4(0, 0, 0, halfEdgeID);
-	//	OUT.color		= float4(0, 0, 0, d);
-	//	return OUT;
-	//}
+	//if (halfEdgeID == 0xffffffff)
+	if (halfEdgeID > 23)
+	{
+		VMain_out OUT;
+		OUT.position	= float4(0, 0, 0, halfEdgeID);
+		OUT.color		= float4(0, 0, 0, d);
+		return OUT;
+	}
 
 	uint i0 = indexes[(3 * halfEdgeID + 0)];
 	uint i1 = indexes[(3 * halfEdgeID + 1)];
@@ -183,37 +189,47 @@ VMain_out DrawHEVMain(uint vertexID : SV_VertexID)
 	}
 
 	float3x3 posM =
+		mul(m,
 		    float3x3(
 				vertexBuffer[i0].xyz,
 				vertexBuffer[i1].xyz,
-				vertexBuffer[i2].xyz);
+				vertexBuffer[i2].xyz));
 
 	const float3 finalPos	= (posM[cornerID]);
 	const float3 o			= SubtractDemote(posLow, posHigh, CameraPOSl, CameraPOSh);
 	
-    float3x3 POS_MS;
-	POS_MS[0] = mul(View, float4(mul(WT, float4(posM[0], 1)) + o, 1));
-	POS_MS[1] = mul(View, float4(mul(WT, float4(posM[1], 1)) + o, 1));
-	POS_MS[2] = mul(View, float4(mul(WT, float4(posM[2], 1)) + o, 1));
+	float3 POS_WS[3];
+	POS_WS[0] = mul(WT, float4((posM[0]), 1));
+	POS_WS[1] = mul(WT, float4((posM[1]), 1));
+	POS_WS[2] = mul(WT, float4((posM[2]), 1));
 	
-	const float3x3 POS_RS = mul(m, POS_MS);
+	float4 POS_RS[3];
+	POS_RS[0] = mul(PV, float4(POS_WS[0] + o, 1));
+	POS_RS[1] = mul(PV, float4(POS_WS[1] + o, 1));
+	POS_RS[2] = mul(PV, float4(POS_WS[2] + o, 1));
 
-	float4 POS_PS[3];
-	POS_PS[0] = mul(Proj, float4(POS_RS[0], 1.0f));
-	POS_PS[1] = mul(Proj, float4(POS_RS[1], 1.0f));
-	POS_PS[2] = mul(Proj, float4(POS_RS[2], 1.0f));
-	
 	VMain_out OUT;
-	OUT.position	= POS_PS[cornerID];
+	OUT.position	= POS_RS[cornerID];
+	OUT.n			= POS_WS[cornerID];
 	//OUT.color		= float4(colors[(halfEdgeID / 4) % 3], halfEdgeID / 3);
-	//OUT.color = float4(0.5f, 0.5f, 0.5f, 1) * saturate((32.0f - d) * 32.0f);
-	//OUT.color = float4(colors[(ID / 3) % 9], ID / 3); //float4(colors[ID % 3], ID / 3);
-	//OUT.color = float4(colors[d % 9], id); //float4(colors[ID % 3], ID / 3);
-	OUT.color = float4(colors[id % 9], id);
-	//OUT.color = float4(float3(1, 1, 1), id);
+	//OUT.color		= float4(0.5f, 0.5f, 0.5f, 1) * saturate((32.0f - d) * 32.0f);
+	//OUT.color		= float4(colors[(ID / 3) % 9], ID / 3); //float4(colors[ID % 3], ID / 3);
+	//OUT.color		= float4(colors[d % 9], id); //float4(colors[ID % 3], ID / 3);
+	//OUT.color		= float4(colors[id % 3], id);
+	//OUT.color		= float4(float3(1, 1, 1), id);
 
+	uint command = commands[id];
+	if (command == 0)
+		OUT.color = float4(1, 1, 1, id);
+	else if ((command & SPLITCOMMANDMASK) != 0)
+		OUT.color = float4(1, 0, 0, id);
+	else if ((command & MERGECOMMANDMASK) != 0)
+		OUT.color = float4(0, 1, 0, id);
+	else
+		OUT.color = float4(1, 0, 1, id);
+	
 	float3 d0;
-	CreateWireframeArgs(POS_PS[0], POS_PS[1], POS_PS[2], d0);
+	CreateWireframeArgs(POS_RS[0], POS_RS[1], POS_RS[2], d0);
 	OUT.d = float3(0, 0, 0);
 	OUT.d[cornerID] = d0[cornerID];
 
@@ -226,7 +242,6 @@ float4 DrawHEPMain(VMain_out IN) : SV_TARGET
 	const float d = min(IN.d[0], min(IN.d[1], IN.d[2])) / 2.0f;
 	const float I = exp2(-2 * d * d);
 
-	//return float4(1, 1, 1, 1);
-	return float4(0.01f, 0.01f, 0.01f, 1) * I +
-			IN.color * (1.0 - I);
+	const float4 c = float4(IN.n / 2 + 0.5f, 0);
+	return float4(0, 0, 0, 0) * I + IN.color * (1.0 - I);
 }

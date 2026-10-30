@@ -2252,8 +2252,11 @@ namespace FlexKit
 		~IndirectLayout() noexcept;
 		IndirectLayout(const IndirectLayout& rhs);
 
+		void Release();
+
 		IndirectLayout& operator =	(const IndirectLayout& rhs) noexcept;
 
+		bool IsValid() const noexcept;
 		operator bool() const noexcept;
 
 		IIndirectLayout& GetIMPL() noexcept;
@@ -3039,9 +3042,9 @@ namespace FlexKit
 		[[nodiscard]] virtual ReadBackResourceHandle			CreateReadBackBuffer(const size_t bufferSize) = 0;
 		[[nodiscard]] virtual bool								CreatePipelineBuilder(std::byte* _ptr, size_t bufferSize, iAllocator& tempAllocator) = 0;
 		[[nodiscard]] virtual bool								CreatePipelineInterfaceBuilder(std::byte* _ptr, size_t bufferSize, iAllocator& tempAllocator) = 0;
-		virtual void											CreateTextureView(ResourceHandle, DescHeapPOS, ViewOptions options = {}) = 0;
-		virtual void											CreateBufferView(ResourceHandle, DescHeapPOS) = 0;
-		virtual void											CreateRWByteBufferView(ResourceHandle, DescHeapPOS, uint32_t stride) = 0;
+					  virtual void								CreateTextureView(ResourceHandle, DescHeapPOS, ViewOptions options = {}) = 0;
+					  virtual void								CreateBufferView(ResourceHandle, DescHeapPOS) = 0;
+					  virtual void								CreateRWByteBufferView(ResourceHandle, DescHeapPOS, uint32_t stride) = 0;
 					  virtual void								CreateDescriptorSet(std::byte*, size_t) = 0;
 					  virtual PoolAllocatorInterface*			CreatePoolAllocator(size_t IN_heapSize, size_t IN_blockSize, uint32_t IN_flags, iAllocator* IN_allocator) { return nullptr; }
 
@@ -3050,6 +3053,8 @@ namespace FlexKit
 
 
 		[[nodiscard]] virtual IVertexBufferSet&					CreateVertexBufferSet() = 0;
+
+		virtual iAllocator& GetInternalAllocator() = 0;
 
 		virtual void CloseReadBackBuffer(ReadBackResourceHandle readbackBuffer) {}
 	    virtual void FlushPendingReadBacks() {}

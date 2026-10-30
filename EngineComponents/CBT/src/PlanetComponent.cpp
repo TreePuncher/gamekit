@@ -3,48 +3,145 @@
 #include <RenderSystemInterface.hpp>
 #include <Transforms.hpp>
 #include <bit>
+#include <CameraComponent.hpp>
 
+#ifdef _DEBUG
+#define DEBUGSHADERS true
+#else
+#define DEBUGSHADERS true
+#endif
 
 namespace FlexKit
 {	/************************************************************************************************/
 
-	PlanetComponentData PlanetComponentEventHandler::OnCreate(GameObject& gameObject)
-	{
-		if (!gameObject.hasView(TransformComponentID))
-			gameObject.AddView<SceneNodeView>();
 
-		return {
-			.radius = 10,
-			.node	= GetSceneNode(gameObject)
-		};
+    constexpr PSOHandle GETDISPATCARGSPSO    = PSOHandle{GetTypeGUID(GETDISPATCARGSPSO)};
+    constexpr PSOHandle GETSPLITARGSPSO      = PSOHandle{GetTypeGUID(GETSPLITARGSPSO)};
+    constexpr PSOHandle RESETCOMMANDSSPSO    = PSOHandle{GetTypeGUID(RESETCOMMANDSSPSO)};
+    constexpr PSOHandle CLASSIFYBISECTORSPSO = PSOHandle{GetTypeGUID(CLASSIFYBISECTORSPSO)};
+    constexpr PSOHandle RESERVEBISECTORSPSO  = PSOHandle{GetTypeGUID(RESERVEBISECTORSPSO)};
+    constexpr PSOHandle BISECTBISECTORSPSO   = PSOHandle{GetTypeGUID(BISECTBISECTORSPSO)};
+    constexpr PSOHandle NEIGHBORUPDATESPSO   = PSOHandle{GetTypeGUID(NEIGHBORUPDATESPSO)};
+    constexpr PSOHandle MERGEPSO             = PSOHandle{GetTypeGUID(MERGEPSO)};
+	constexpr PSOHandle MERGENEIGHBORS1PSO	 = PSOHandle{GetTypeGUID(MERGENEIGHBORS1PSO)};
+	constexpr PSOHandle MERGENEIGHBORS2PSO   = PSOHandle{GetTypeGUID(MERGENEIGHBORS2PSO)};
+
+    constexpr PSOHandle SETUPDRAWPSO  = PSOHandle{GetTypeGUID(SETUPDRAWPSO)};
+    constexpr PSOHandle DRAWHEMESHPSO = PSOHandle{GetTypeGUID(DrawHEMESHPSO)};
+
+	static IndirectLayout indirectLayout;
+	static IndirectLayout drawLayout;
+
+
+
+	LoadPipelineStateRes LoadDispatchArgs(IRenderSystem& renderSystem, iAllocator& allocator)
+	{
+		return PipelineBuilder{ renderSystem, allocator }.
+			AddComputeShader("Setup", R"(assets\shaders\HE\Setup.hlsl)", { .enableDebug = DEBUGSHADERS }).
+			Build(renderSystem, allocator);
+	}
+
+	LoadPipelineStateRes LoadSplitArgs(IRenderSystem& renderSystem, iAllocator& allocator)
+	{
+		return PipelineBuilder{ renderSystem, allocator }.
+			AddComputeShader("SetupSplit", R"(assets\shaders\HE\Setup.hlsl)", { .enableDebug = DEBUGSHADERS }).
+			Build(renderSystem, allocator);
+	}
+
+	LoadPipelineStateRes LoadClassifyUpdateHEMesh(IRenderSystem& renderSystem, iAllocator& allocator)
+	{
+		return PipelineBuilder{ renderSystem, allocator }.
+			AddComputeShader("ClassifyMain", R"(assets\shaders\HE\UpdateBisectors.hlsl)", { .enableDebug = DEBUGSHADERS }).
+			Build(renderSystem, allocator);
+	}
+
+	LoadPipelineStateRes LoadReserveHEMesh(IRenderSystem& renderSystem, iAllocator& allocator)
+	{
+		return PipelineBuilder{ renderSystem, allocator }.
+			AddComputeShader("ReserveMain", R"(assets\shaders\HE\UpdateBisectors.hlsl)", { .enableDebug = DEBUGSHADERS }).
+			Build(renderSystem, allocator);
+	}
+
+	LoadPipelineStateRes LoadBisectHEMesh(IRenderSystem& renderSystem, iAllocator& allocator)
+	{
+		return PipelineBuilder{ renderSystem, allocator }.
+			AddComputeShader("BisectMain", R"(assets\shaders\HE\UpdateBisectors.hlsl)", { .enableDebug = DEBUGSHADERS }).
+			Build(renderSystem, allocator);
+	}
+
+	LoadPipelineStateRes LoadMergePSO(IRenderSystem& renderSystem, iAllocator& allocator)
+	{
+		return PipelineBuilder{ renderSystem, allocator }.
+			AddComputeShader("MergeMain", R"(assets\shaders\HE\UpdateBisectors.hlsl)", { .enableDebug = DEBUGSHADERS }).
+			Build(renderSystem, allocator);
+	}
+
+	LoadPipelineStateRes LoadMergeNeighbors1PSO(IRenderSystem& renderSystem, iAllocator& allocator)
+	{
+		return PipelineBuilder{ renderSystem, allocator }.
+			AddComputeShader("MergeNeighborsMain_1", R"(assets\shaders\HE\UpdateBisectors.hlsl)", { .enableDebug = DEBUGSHADERS }).
+			Build(renderSystem, allocator);
+	}
+
+	LoadPipelineStateRes LoadMergeNeighbors2PSO(IRenderSystem& renderSystem, iAllocator& allocator)
+	{
+		return PipelineBuilder{ renderSystem, allocator }.
+			AddComputeShader("MergeNeighborsMain_2", R"(assets\shaders\HE\UpdateBisectors.hlsl)", { .enableDebug = DEBUGSHADERS }).
+			Build(renderSystem, allocator);
+	}
+
+	LoadPipelineStateRes LoadNeighborUpdateHEMesh(IRenderSystem& renderSystem, iAllocator& allocator)
+	{
+		return PipelineBuilder{ renderSystem, allocator }.
+			AddComputeShader("NeighborUpdateMain", R"(assets\shaders\HE\UpdateBisectors.hlsl)", { .enableDebug = DEBUGSHADERS }).
+			Build(renderSystem, allocator);
+	}
+
+	LoadPipelineStateRes LoadResetUpdateHEMesh(IRenderSystem& renderSystem, iAllocator& allocator)
+	{
+		return PipelineBuilder{ renderSystem, allocator }.
+			AddComputeShader("ResetCommands", R"(assets\shaders\HE\UpdateBisectors.hlsl)", { .enableDebug = DEBUGSHADERS }).
+			Build(renderSystem, allocator);
+	}
+
+	LoadPipelineStateRes LoadGetDrawArgs(IRenderSystem& renderSystem, iAllocator& allocator)
+	{
+		return PipelineBuilder{ renderSystem, allocator }.
+			AddComputeShader("Setup", R"(assets\shaders\HE\SetupDraw.hlsl)", { .enableDebug = DEBUGSHADERS }).
+			Build(renderSystem, allocator);
+	}
+
+	LoadPipelineStateRes LoadDrawHEMesh(IRenderSystem& renderSystem, iAllocator& allocator)
+	{
+		return PipelineBuilder{ renderSystem, allocator }.
+			AddInputTopology(ETopology::EIT_TRIANGLE).
+			AddVertexShader("DrawHEVMain", R"(assets\shaders\HE\DebugDraw.hlsl)", { .enableDebug = DEBUGSHADERS }).
+			AddPixelShader("DrawHEPMain", R"(assets\shaders\HE\DebugDraw.hlsl)", { .enableDebug = DEBUGSHADERS }).
+			AddDepthStencilFormat(DeviceFormat::D32_FLOAT).
+			AddRasterizerState({
+				.fill		= EFillMode::SOLID,
+				.CullMode	= ECullMode::NONE }).
+				AddRenderTargetState({ .targetCount = 1,
+										.targetFormats = { DeviceFormat::R16G16B16A16_FLOAT } }).
+			Build(renderSystem, allocator);
 	}
 
 
 	/************************************************************************************************/
 
 
-
-	LoadPipelineStateRes CreateTestStatePSO(IRenderSystem& renderSystem, iAllocator& tempAllocator)
+	PlanetComponentData PlanetComponentEventHandler::OnCreate(GameObject& gameObject, std::string_view path, iAllocator& allocator)
 	{
-		PipelineBuilder builder{ renderSystem, tempAllocator };
-		builder.AddVertexShader	("VTestMain", R"(assets\shaders\CBT\ConcurrentBinaryTree.hlsl)");
+		if (!gameObject.hasView(TransformComponentID))
+			gameObject.AddView<SceneNodeView>();
 
-		builder.AddRasterizerState({
-				.fill		= EFillMode::WIREFRAME,
-				.CullMode	= ECullMode::NONE,
-			});
+		auto node = GetSceneNode(gameObject);
 
-		builder.AddPixelShader("PTestMain", R"(assets\shaders\CBT\ConcurrentBinaryTree.hlsl)");
-
-		builder.AddRenderTargetState({
-				.targetCount	= 1,
-				.targetFormats	= {
-					DeviceFormat::R16G16B16A16_FLOAT
-				}
-			});
-
-
-		return builder.Build(renderSystem, tempAllocator);
+		return PlanetComponentData{
+			.radius = 10,
+			.node	= (node == INVALIDHANDLE) ? GetZeroedNode() : node,
+			.heMesh{ LoadHalfEdgeMesh(path, allocator) }
+		};
 	}
 
 
@@ -63,10 +160,59 @@ namespace FlexKit
 	/************************************************************************************************/
 
 
-	void RegisterPlanetRenderingPipelineStates(IRenderSystem& renderSystem)
+	void RegisterPlanetRenderingPipelineStates(IRenderSystem& renderSystem, iAllocator& tempAllocator)
 	{
-		renderSystem.RegisterPSOLoader(PlanetTestPSO,		{ CreateTestStatePSO });
-		renderSystem.RegisterPSOLoader(SumReductionCBTPSO,	{ CreateSumReductionCBTPSO });
+		renderSystem.RegisterPSOLoader(GETDISPATCARGSPSO, LoadDispatchArgs);
+		renderSystem.RegisterPSOLoader(GETSPLITARGSPSO, LoadSplitArgs);
+		renderSystem.RegisterPSOLoader(RESETCOMMANDSSPSO, LoadResetUpdateHEMesh);
+		renderSystem.RegisterPSOLoader(CLASSIFYBISECTORSPSO, LoadClassifyUpdateHEMesh);
+		renderSystem.RegisterPSOLoader(RESERVEBISECTORSPSO, LoadReserveHEMesh);
+		renderSystem.RegisterPSOLoader(BISECTBISECTORSPSO, LoadBisectHEMesh);
+		renderSystem.RegisterPSOLoader(NEIGHBORUPDATESPSO, LoadNeighborUpdateHEMesh);
+		renderSystem.RegisterPSOLoader(MERGEPSO, LoadMergePSO);
+		renderSystem.RegisterPSOLoader(MERGENEIGHBORS1PSO, LoadMergeNeighbors1PSO);
+		renderSystem.RegisterPSOLoader(MERGENEIGHBORS2PSO, LoadMergeNeighbors2PSO);
+		renderSystem.RegisterPSOLoader(SETUPDRAWPSO, LoadGetDrawArgs);
+		renderSystem.RegisterPSOLoader(DRAWHEMESHPSO, LoadDrawHEMesh);
+
+		renderSystem.QueuePSOLoad(GETDISPATCARGSPSO);
+		renderSystem.QueuePSOLoad(GETSPLITARGSPSO);
+		renderSystem.QueuePSOLoad(RESETCOMMANDSSPSO);
+		renderSystem.QueuePSOLoad(CLASSIFYBISECTORSPSO);
+		renderSystem.QueuePSOLoad(RESERVEBISECTORSPSO);
+		renderSystem.QueuePSOLoad(BISECTBISECTORSPSO);
+		renderSystem.QueuePSOLoad(NEIGHBORUPDATESPSO);
+		renderSystem.QueuePSOLoad(SETUPDRAWPSO);
+		renderSystem.QueuePSOLoad(DRAWHEMESHPSO);
+		renderSystem.QueuePSOLoad(MERGEPSO);
+		renderSystem.QueuePSOLoad(MERGENEIGHBORS1PSO);
+		renderSystem.QueuePSOLoad(MERGENEIGHBORS2PSO);
+		renderSystem.WaitForPSO(RESETCOMMANDSSPSO, tempAllocator);
+
+		auto rootSignature = renderSystem.GetPSORootSignature(RESETCOMMANDSSPSO);
+		indirectLayout = renderSystem.CreateIndirectLayout(
+			{
+				IndirectDrawDescription::Constant(1, 0),
+				IndirectDrawDescription::Dispatch()
+			},
+			renderSystem.GetInternalAllocator(),
+			rootSignature);
+
+		drawLayout = renderSystem.CreateIndirectLayout(
+			{
+				IndirectDrawDescription::Draw()
+			},
+			renderSystem.GetInternalAllocator());
+	}
+
+
+	/************************************************************************************************/
+
+
+	void ReleasePlanetRenderingPipelineStates(struct IRenderSystem&)
+	{
+		indirectLayout.Release();
+		drawLayout.Release();
 	}
 
 
@@ -106,6 +252,255 @@ namespace FlexKit
 				});
 		}
         */
+	}
+
+
+	/************************************************************************************************/
+
+
+	void PlanetDrawTest(
+	    FrameGraph&			frameGraph, 
+	    UpdateTask&			transformupdate, 
+	    FrameResourceHandle commandBuffer, 
+	    GameObject&			object, 
+		CameraHandle		activeCamera,
+	    ResourceHandle		renderTarget, 
+	    ResourceHandle		depthTarget)
+	{
+		PlanetView* planetView = static_cast<PlanetView*>(object.GetView(PlanetComponentID));
+
+		if (planetView == nullptr)
+			return;
+
+		auto& planet = planetView->GetData();
+
+		frameGraph.AddNode2(
+			[&](FrameGraphNodeBuilder& builder)
+			{
+				builder.AddDataDependency(transformupdate);
+				builder.RenderTarget(renderTarget);
+				builder.DepthTarget(depthTarget);
+				builder.NonPixelShaderResource(planet.heMesh.bisectorBuffer);
+				builder.NonPixelShaderResource(planet.heMesh.cbtBuffer.GetBuffer());
+				builder.ReadTransition(commandBuffer, DASPixelShaderResource, { DeviceSyncPoint::Sync_Compute, DeviceSyncPoint::Sync_PixelShader });
+
+				auto argumentBuffer = builder.AcquireVirtualResource(GPUResourceDesc::UAVResource(1024), DeviceAccessState::DASUAV);
+				builder.SetDebugName(argumentBuffer, "argumentBuffer");
+
+				return argumentBuffer;
+			},
+			[&, commandBuffer, renderTarget, depthTarget, activeCamera](FrameResourceHandle argumentBuffer, ResourceHandler& resources, IDirectContext& ctx, iAllocator& allocator)
+			{
+				auto constants = GetCameraConstants(activeCamera);
+				CBPushBuffer cbBuffer = resources.ReserveCB(AlignedSize(sizeof(constants)));
+				ConstantBufferDataSet cbSet{ constants, cbBuffer };
+
+				ctx.BeginEvent_DEBUG("Debug draw Bisectors");
+				ctx.BeginEvent_DEBUG("Setup");
+				ctx.DiscardResource(resources.GetResource(argumentBuffer));
+				ctx.FlushBarriers();
+
+				ctx.SetComputePipelineState(SETUPDRAWPSO, allocator);
+				ctx.SetComputeShaderResourceView(0, planet.heMesh.cbtBuffer.GetBuffer());
+				ctx.SetComputeUnorderedAccessView(0, resources.GetResource(argumentBuffer));
+				ctx.Dispatch({ 1, 1, 1 });
+				ctx.EndEvent_DEBUG();
+
+				const double4x4		wt		= GetWT(planet.node);
+				const double3		pos		= ExtractTranslationVector(wt);
+				const float4x4_GPU	wtf		= (float4x4)ExtractScaleRotationMatrix(wt);
+				const DF			posDF	= GetDF(pos);
+
+				ctx.SetGraphicsPipelineState(DRAWHEMESHPSO, allocator);
+				ctx.SetRenderTargets({ renderTarget }, true, depthTarget);
+				ctx.SetGraphicsConstantBufferView(0, cbSet);
+				ctx.SetGraphicsShaderResourceView(0, planet.heMesh.bisectorBuffer);
+				ctx.SetGraphicsShaderResourceView(1, planet.heMesh.vertexBuffer);
+				ctx.SetGraphicsShaderResourceView(2, planet.heMesh.indexBuffer);
+				ctx.SetGraphicsShaderResourceView(3, planet.heMesh.cbtBuffer.GetBuffer());
+				ctx.SetGraphicsShaderResourceView(4, resources.GetResource(commandBuffer));
+				ctx.SetGraphicsConstantValue(16, &wtf, 0);
+				ctx.SetGraphicsConstantValue(3, &posDF.high, 16);
+				ctx.SetGraphicsConstantValue(3, &posDF.low, 20);
+				ctx.SetGraphicsConstantValue(1, planet.heMesh.depth0, 24);
+				ctx.SetGraphicsConstantValue(1, planet.heMesh.depthMax, 25);
+				ctx.SetGraphicsConstantValue(1, planet.heMesh.biSectorCount, 26);
+
+				ctx.ExecuteIndirect(resources.IndirectArgs(argumentBuffer, ctx), drawLayout);
+				ctx.EndEvent_DEBUG();
+			});
+	}
+
+
+	/************************************************************************************************/
+
+
+	PlanetUpdate* UpdatePlanetMesh(
+	    FrameGraph&		frameGraph, 
+	    UpdateTask&		transformupdate, 
+		GameObject&		planetObject,
+		CameraHandle	activeCamera)
+	{
+		PlanetView* planetView = static_cast<PlanetView*>(planetObject.GetView(PlanetComponentID));
+
+		if (planetView == nullptr)
+			return nullptr;
+
+		PlanetComponentData& planet = planetView->GetData();
+
+		auto& res = frameGraph.AddNode2(
+			[&](FrameGraphNodeBuilder& builder)
+			{
+				builder.AddDataDependency(transformupdate);
+				builder.UnorderedAccess(planet.heMesh.bisectorBuffer);
+				builder.UnorderedAccess(planet.heMesh.neighborBuffer);
+
+				PlanetUpdate out{
+					.cbt				= builder.UnorderedAccess(planet.heMesh.cbtBuffer.GetBuffer()),
+					.commandBuffer		= builder.AcquireVirtualResource(GPUResourceDesc::UAVResource(MEGABYTE), DeviceAccessState::DASUAV, VirtualResourceScope::Frame),
+					.set1				= builder.AcquireVirtualResource(GPUResourceDesc::UAVResource(MEGABYTE), DeviceAccessState::DASUAV),
+					.set2				= builder.AcquireVirtualResource(GPUResourceDesc::UAVResource(MEGABYTE), DeviceAccessState::DASUAV),
+					.indirectArgsBuffer = builder.AcquireVirtualResource(GPUResourceDesc::UAVResource(KILOBYTE), DeviceAccessState::DASUAV),
+					.counters			= builder.AcquireVirtualResource(GPUResourceDesc::UAVResource(KILOBYTE), DeviceAccessState::DASUAV),
+					.allocations		= builder.AcquireVirtualResource(GPUResourceDesc::UAVResource(sizeof(uint3) * uint32_t(1 << 17)), DeviceAccessState::DASUAV),
+				};
+
+				builder.SetDebugName(out.allocations, "AllocationTable");
+				builder.SetDebugName(out.counters, "Counters");
+				builder.SetDebugName(out.set1, "SplitSet");
+				builder.SetDebugName(out.set2, "MergeSet");
+				builder.SetDebugName(out.commandBuffer, "Commands");
+				builder.SetDebugName(out.indirectArgsBuffer, "IndirectArgs");
+
+				return out;
+			},
+			[&, activeCamera](PlanetUpdate updateResources, ResourceHandler& resources, IDirectContext& ctx, iAllocator& allocator)
+			{
+				PlanetView*				planetView	= static_cast<PlanetView*>(planetObject.GetView(PlanetComponentID));
+				PlanetComponentData&	planet		= planetView->GetData();
+
+				ctx.BeginEvent_DEBUG("Update CBT Mesh");
+				ctx.DiscardResource(resources.UAV(updateResources.indirectArgsBuffer, ctx, Sync_All, Sync_Compute));
+				ctx.DiscardResource(resources.UAV(updateResources.commandBuffer, ctx, Sync_All, Sync_Compute));
+				ctx.DiscardResource(resources.UAV(updateResources.set1, ctx, Sync_All, Sync_Compute));
+				ctx.DiscardResource(resources.UAV(updateResources.set2, ctx, Sync_All, Sync_Compute));
+				resources.UAV(updateResources.cbt, ctx);
+
+				struct
+				{
+					const Frustum f;
+					Camera::ConstantBuffer c;
+				} cameraConstants{
+					.f = GetFrustumVS(activeCamera),
+					.c = GetCameraConstants(activeCamera)
+				};
+
+				CBPushBuffer cbBuffer = resources.ReserveCB(AlignedSize(sizeof(cameraConstants)));
+				ConstantBufferDataSet cbSet{ cameraConstants, cbBuffer };
+
+				const double4x4		wt		= GetWT(planet.node);
+				const double3		pos		= ExtractTranslationVector(wt);
+				const float4x4_GPU	wtf		= (float4x4)ExtractScaleRotationMatrix(wt);
+				const DF			posDF	= GetDF(pos);
+
+				auto SetupIndirect = [&](PSOHandle state)
+					{
+						resources.UAV(updateResources.indirectArgsBuffer, ctx);
+						resources.GetResource(updateResources.counters);
+						ctx.FlushBarriers();
+
+						ctx.SetComputePipelineState(state, allocator);
+						ctx.SetComputeUnorderedAccessView(0, resources.GetResource(updateResources.indirectArgsBuffer));
+						ctx.SetComputeUnorderedAccessView(1, resources.GetResource(updateResources.counters));
+						ctx.SetComputeUnorderedAccessView(2, planet.heMesh.cbtBuffer.GetBuffer());
+						ctx.Dispatch({ 1, 1, 1 });
+					};
+
+				auto DoUpdate = [&](PSOHandle state, uint32_t argOffset = 0)
+					{
+						resources.UAV(updateResources.counters, ctx);
+						resources.UAV(updateResources.commandBuffer, ctx);
+						resources.UAV(updateResources.set1, ctx);
+						resources.UAV(updateResources.set2, ctx);
+						resources.UAV(updateResources.allocations, ctx);
+						auto args = resources.IndirectArgs(updateResources.indirectArgsBuffer, ctx, Sync_Compute, Sync_ExecuteIndirect);
+
+						ctx.FlushBarriers();
+						ctx.SetComputePipelineState(state, allocator);
+						ctx.SetComputeDescriptorSet(0, planet.heMesh.descriptorSet);
+						ctx.SetComputeUnorderedAccessView(0, resources.GetResource(updateResources.counters));
+						ctx.SetComputeUnorderedAccessView(1, resources.GetResource(updateResources.commandBuffer));
+						ctx.SetComputeUnorderedAccessView(2, resources.GetResource(updateResources.set1));
+						ctx.SetComputeUnorderedAccessView(3, resources.GetResource(updateResources.set2));
+						ctx.SetComputeUnorderedAccessView(4, resources.GetResource(updateResources.allocations));
+						ctx.SetComputeShaderResourceView(0, planet.heMesh.vertexBuffer);
+						ctx.SetComputeShaderResourceView(1, planet.heMesh.indexBuffer);
+						ctx.SetComputeConstantValue(1, planet.heMesh.depth0, 1);
+						ctx.SetComputeConstantValue(1, planet.heMesh.depthMax, 2);
+						ctx.SetComputeConstantValue(1, (uint32_t)planet.debugMode, 3);
+						ctx.SetComputeConstantValue(16, &wtf, 4);
+						ctx.SetComputeConstantValue(3, &posDF.high, 20);
+						ctx.SetComputeConstantValue(3, &posDF.low, 24);
+
+						ctx.SetComputeConstantBufferView(0, cbSet);
+						ctx.ExecuteIndirect(args, indirectLayout, argOffset);
+					};
+
+				ctx.BeginEvent_DEBUG("Reset");
+				SetupIndirect(GETDISPATCARGSPSO);
+				DoUpdate(RESETCOMMANDSSPSO);
+				ctx.AddUAVBarrier(resources.GetResource(updateResources.commandBuffer), -1, DeviceLayout::Unknown, Sync_Compute, Sync_Compute);
+				ctx.AddUAVBarrier(resources.GetResource(updateResources.counters), -1, DeviceLayout::Unknown, Sync_Compute, Sync_Compute);
+				ctx.AddUAVBarrier(resources.GetResource(updateResources.set1), -1, DeviceLayout::Unknown, Sync_Compute, Sync_Compute);
+				ctx.AddUAVBarrier(resources.GetResource(updateResources.set2), -1, DeviceLayout::Unknown, Sync_Compute, Sync_Compute);
+				ctx.EndEvent_DEBUG();
+
+				ctx.BeginEvent_DEBUG("Classify");
+				DoUpdate(CLASSIFYBISECTORSPSO);
+				ctx.AddUAVBarrier(resources.GetResource(updateResources.counters), -1, DeviceLayout::Unknown, Sync_Compute, Sync_Compute);
+				ctx.EndEvent_DEBUG();
+
+				ctx.BeginEvent_DEBUG("Reserve");
+				ctx.AddUAVBarrier(resources.GetResource(updateResources.commandBuffer), -1, DeviceLayout::Unknown, Sync_Compute, Sync_Compute);
+				ctx.AddUAVBarrier(resources.GetResource(updateResources.counters), -1, DeviceLayout::Unknown, Sync_Compute, Sync_Compute);
+				SetupIndirect(GETSPLITARGSPSO);
+				DoUpdate(RESERVEBISECTORSPSO);
+				ctx.EndEvent_DEBUG();
+
+				ctx.BeginEvent_DEBUG("Bisect");
+				ctx.AddUAVBarrier(resources.GetResource(updateResources.set1), -1, DeviceLayout::Unknown, Sync_Compute, Sync_Compute);
+				ctx.AddUAVBarrier(resources.GetResource(updateResources.allocations), -1, DeviceLayout::Unknown, Sync_Compute, Sync_Compute);
+				DoUpdate(BISECTBISECTORSPSO);
+				ctx.EndEvent_DEBUG();
+
+				ctx.BeginEvent_DEBUG("Bisect Neighbor Update");
+				ctx.AddUAVBarrier(planet.heMesh.neighborBuffer, -1, DeviceLayout::Unknown, Sync_Compute, Sync_Compute);
+				ctx.AddUAVBarrier(planet.heMesh.bisectorBuffer, -1, DeviceLayout::Unknown, Sync_Compute, Sync_Compute);
+				DoUpdate(NEIGHBORUPDATESPSO);
+				ctx.EndEvent_DEBUG();
+
+				ctx.BeginEvent_DEBUG("Merge");
+				ctx.AddUAVBarrier(planet.heMesh.neighborBuffer, -1, DeviceLayout::Unknown, Sync_Compute, Sync_Compute);
+				ctx.AddUAVBarrier(planet.heMesh.bisectorBuffer, -1, DeviceLayout::Unknown, Sync_Compute, Sync_Compute);
+				ctx.AddUAVBarrier(planet.heMesh.cbtBuffer.GetBuffer(), -1, DeviceLayout::Unknown, Sync_Compute, Sync_Compute);
+				DoUpdate(MERGEPSO, 20);
+				ctx.AddUAVBarrier(planet.heMesh.bisectorBuffer, -1, DeviceLayout::Unknown, Sync_Compute, Sync_Compute);
+				ctx.AddUAVBarrier(planet.heMesh.neighborBuffer, -1, DeviceLayout::Unknown, Sync_Compute, Sync_Compute);
+				ctx.AddUAVBarrier(resources.GetResource(updateResources.allocations), -1, DeviceLayout::Unknown, Sync_Compute, Sync_Compute);
+				ctx.EndEvent_DEBUG();
+
+				ctx.BeginEvent_DEBUG("Merge Neighbor Update");
+				DoUpdate(MERGENEIGHBORS1PSO, 20);
+				ctx.AddUAVBarrier(planet.heMesh.neighborBuffer, -1, DeviceLayout::Unknown, Sync_Compute, Sync_Compute);
+				DoUpdate(MERGENEIGHBORS2PSO, 20);
+				ctx.EndEvent_DEBUG();
+
+
+				ctx.EndEvent_DEBUG();
+			});
+
+	    planet.heMesh.cbtBuffer.SumReduction_GPU(frameGraph);
+		return &res;
 	}
 
 

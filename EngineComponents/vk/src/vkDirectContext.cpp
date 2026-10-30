@@ -424,7 +424,7 @@ namespace VK_internal
     {}
 
 
-	void vkDirectContext::SetGraphicsConstantValue(size_t idx, size_t valueCount, const void* data_ptr, size_t offset)
+	void vkDirectContext::SetGraphicsConstantValue(size_t valueCount, const void* data_ptr, size_t offset)
 	{
 		vkCmdPushConstants(
 			cmdBuffer,

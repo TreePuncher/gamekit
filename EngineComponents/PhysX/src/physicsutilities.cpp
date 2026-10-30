@@ -1158,7 +1158,7 @@ namespace FlexKit
 	/************************************************************************************************/
 
 
-	float3 GetCameraControllerModelPosition(GameObject& gameObject)
+	double3 GetCameraControllerModelPosition(GameObject& gameObject)
 	{
 		return Apply(gameObject, [](CameraControllerView& cameraController)
 			{
@@ -1166,7 +1166,7 @@ namespace FlexKit
 			},
 			[]
 			{
-				return float3(0, 0, 0);
+				return double3(0.0, 0.0, 0.0);
 			});
 	}
 
@@ -2024,9 +2024,9 @@ namespace FlexKit
 		auto globalPose		= staticBody->actor->getGlobalPose();
 
 		globalPose.p = PxVec3{
-			currentPOS.x,
-			currentPOS.y,
-			currentPOS.z };
+			(float)currentPOS.x,
+			(float)currentPOS.y,
+			(float)currentPOS.z };
 
 		globalPose.q = PxQuat{
 			currentQ.x,

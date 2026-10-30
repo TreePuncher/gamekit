@@ -1,5 +1,5 @@
-#include "CBT.hlsl"
 
+#ifdef __DEFMAIN__
 #define RS_DEBUGVIS "RootFlags(ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT),"\
 			"UAV(u0),"\
 			"RootConstants(num32BitConstants=18, b1),"\
@@ -7,6 +7,7 @@
 			"RootConstants(num32BitConstants=1, b0),"\
 			"CBV(b2),"\
 			"StaticSampler(s0, filter=FILTER_MIN_MAG_MIP_LINEAR, addressU = TEXTURE_ADDRESS_CLAMP, addressV = TEXTURE_ADDRESS_CLAMP, addressW = TEXTURE_ADDRESS_CLAMP)"
+#endif
 
 struct Plane
 {
@@ -25,6 +26,7 @@ struct AABB
 	float3 max;
 };
 
+#ifdef __DEFMAIN__
 cbuffer indirectArguments : register(b0)
 {
 	uint32_t	nodeCount;
@@ -46,6 +48,7 @@ cbuffer cameraConstants : register(b2)
 globallycoherent RWStructuredBuffer<uint32_t>	CBTBuffer	: register(u0);
 Texture2D<float>								heightMap	: register(t0);
 sampler											bilinear	: register(s0);
+#endif 
 
 
 bool Intersects(const in Frustum frustum, const in AABB aabb)
@@ -86,7 +89,7 @@ bool Intersects(const in Frustum frustum, const in float3x3 tri)
 }
 
 
-float TriangleLevelOfDetail_Perspective(in const float3x3 verts)
+float TriangleLevelOfDetail_Perspective(in const float3x3 verts, in const Frustum f)
 {
 	if (!Intersects(f, verts))
 		return 0.0f;
@@ -103,7 +106,7 @@ float TriangleLevelOfDetail_Perspective(in const float3x3 verts)
 }
 
 
-float3x3 DecodeTrianglePointsVS(uint32_t heapID, in float4x3 IN_points, in float4x3 IN_texcoord)
+float3x3 DecodeTrianglePointsVS(uint32_t heapID, in float4x3 IN_points, in float4x3 IN_texcoord, in texture2D heightmap)
 {
 	float3x3 points;
 	float3x3 UVs;
@@ -152,6 +155,7 @@ float3x3 DecodeTrianglePointsVS(uint32_t heapID, in float4x3 IN_points, in float
 	}
 
 
+#ifdef __DEFMAIN__
 [RootSignature(RS_DEBUGVIS)]
 [NumThreads(1024, 1, 1)]
 void UpdateAdaptiveTerrain(const uint tid : SV_DispatchThreadID)
@@ -189,3 +193,4 @@ void UpdateAdaptiveTerrain(const uint tid : SV_DispatchThreadID)
 	if(mergeParent && mergeNeighbor)
 		Merge(CBTBuffer, heapID, maxDepth);
 }
+#endif

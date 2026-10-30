@@ -667,7 +667,8 @@ namespace FlexKit
 
 
 		template<typename ... TY_Args>
-		BasicComponentView_t(GameObject& gameObject, TY_Args ... args) : handle{ ComponentView_t<TY_Component>::GetComponent().Create(gameObject, std::forward<TY_Args>(args)...) } {}
+		BasicComponentView_t(GameObject& gameObject, TY_Args&& ... args) : 
+	        handle{ ComponentView_t<TY_Component>::GetComponent().Create(gameObject, std::forward<TY_Args>(args)...) } {}
 
 		void Release() 
 		{
@@ -717,6 +718,12 @@ namespace FlexKit
 	concept ComponentVoidCreator = requires(TY creationHandler, GameObject& gameObject)
 	{
 		creationHandler.OnCreate(gameObject);
+	};
+
+	template<typename TY, typename ... TY_ARGS>
+	concept ComponentArgsCreator = requires(TY creationHandler, GameObject& gameObject, TY_ARGS&& ... args)
+	{
+		creationHandler.OnCreate(gameObject, std::forward<TY_ARGS>(args)...);
 	};
 
 	template<typename TY>
@@ -785,10 +792,11 @@ namespace FlexKit
 		}
 
 
-		TY_Handle Create(GameObject& gameObject) requires (!ComponentVoidCreator<TY_EventHandler>)
+		template<typename ... TY_ARGS>
+		TY_Handle Create(GameObject& gameObject, TY_ARGS&& ... args) requires ComponentArgsCreator<TY_EventHandler, TY_ARGS...>
 		{
 			auto handle = handles.GetNewHandle();
-			handles[handle] = (index_t)elements.emplace_back(handle);
+			handles[handle] = (index_t)elements.emplace_back(handle, eventHandler.OnCreate(gameObject, std::forward<TY_ARGS>(args)...));
 
 			return handle;
 		}

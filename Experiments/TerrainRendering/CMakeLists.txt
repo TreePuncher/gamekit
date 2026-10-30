@@ -10,6 +10,7 @@ add_executable(
     src/main.cpp
 )
 
+
 target_link_libraries(TerrainRenderingExample PRIVATE exampleframework objloader HighQualityRenderingComponent TextureStreaming AngelScriptComponents CBT)
 
 if(NOT EXISTS ${PROJECT_BINARY_DIR}/assets)

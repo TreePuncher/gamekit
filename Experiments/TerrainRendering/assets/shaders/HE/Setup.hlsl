@@ -22,7 +22,7 @@ struct DispatchCommand
 void Setup(uint3 XYZ : SV_DispatchThreadID)
 {
 	DispatchCommand cmd;
-	cmd.counter = GetHeapValue(cbt, 16, 1);
+	cmd.counter = GetHeapValue(cbt, 17, 1);
 	cmd.xyz =
 		uint4(
 			(cmd.counter / 64) + (cmd.counter % 64 == 0 ? 0 : 1),
@@ -36,7 +36,7 @@ void Setup(uint3 XYZ : SV_DispatchThreadID)
 void SetupSplit(uint3 XYZ : SV_DispatchThreadID)
 {
 	const uint splitCount = clamp(counters[SplitCounter], 0, 1024 * 64);
-	const uint mergeCount = clamp(counters[MergeCounter], 0, 1024 * 32 - 1);
+	const uint mergeCount = clamp(counters[MergeCounter], 0, 1024 * 32);
 	
 	DispatchCommand cmd0;
 	cmd0.counter = splitCount;
