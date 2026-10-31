@@ -36,7 +36,7 @@ void Setup(uint3 XYZ : SV_DispatchThreadID)
 void SetupSplit(uint3 XYZ : SV_DispatchThreadID)
 {
 	const uint splitCount = clamp(counters[SplitCounter], 0, 1024 * 64);
-	const uint mergeCount = clamp(counters[MergeCounter], 0, 1024 * 32);
+	const uint mergeCount = clamp(counters[MergeCounter], 0, 1024 * 64);
 	
 	DispatchCommand cmd0;
 	cmd0.counter = splitCount;

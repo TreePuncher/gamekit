@@ -22,6 +22,8 @@ using namespace std::chrono_literals;
 
 namespace
 {
+    const bool useCube = true;
+
     struct TerrainRenderingState : ExampleState
     {
         TerrainRenderingState() :
@@ -61,12 +63,21 @@ namespace
             cameraNodeView.TranslateWorld({ offset, offset, 4 });
             activeCamera    = camera;
 
+
+            const char* testMesh = nullptr;
+            if (useCube)
+                testMesh = R"(assets\testCube.obj)";
+            else 
+                testMesh = R"(assets\testQuad.obj)";
+
             auto& planetNodeView = planetObj->AddView<SceneNodeView>(GetZeroedNode());
-            auto& planetView = planetObj->AddView<PlanetView>(R"(assets\testTriangle.obj)", GetAllocator());
+            auto& planetView = planetObj->AddView<PlanetView>(testMesh, GetAllocator());
 
             auto& planetData = planetView.GetData();
-            planetNodeView.TranslateWorld({ offset, offset - 1.5, 0 });
-            //planetNodeView.TranslateWorld({ offset, offset, 0 });
+            if (useCube)
+                planetNodeView.TranslateWorld({ offset, offset, 0 });
+            else
+                planetNodeView.TranslateWorld({ offset, offset, -2 });
 
             //Roll(*planetObj, pi / 2.0f);
             //Yaw(*planetObj, pi);
@@ -97,8 +108,9 @@ namespace
         UpdateTask* Update(EngineCore& core, UpdateDispatcher& dispatcher, double dt) override
         {
             a = Clock.now();
-            //Yaw(*planetObj, dt / 2.0f);
-            //Yaw(*planetObj, 1.0 / 60.0);
+            if (useCube)
+                Yaw(*planetObj, dt / 2.0f);
+                //Yaw(*planetObj, 1.0 / 60.0);
 
             return nullptr;
         }
@@ -122,11 +134,12 @@ namespace
                     "Adaptive",
                     "Subdivide",
                     "Decimate",
-                    "Pause"
+                    "Pause",
+                    "DecimateAll",
                 };
 
 #if _DEBUG
-                ImGui::Combo("SubDiv Mode", (int*)&mode, modeTexts, 4);
+                ImGui::Combo("SubDiv Mode", (int*)&mode, modeTexts, 5);
 
                 if (captureSimplify)
                     ImGui::Text("Capturing next simplify");
@@ -221,13 +234,32 @@ namespace
             {
                 PIXEndCapture(false);
                 captureSimplify = false;
-
-                
             }
 
             if (singleStep && mode != TessellationMode::Pause)
                 mode = TessellationMode::Pause;
 
+            if (torture)
+            {
+                constexpr uint frameCount = 4;
+                if ((tortureFrameCounter / frameCount) % 4 == 0)
+                    mode = TessellationMode::Tessellate;
+                else if ((tortureFrameCounter / frameCount) % 4 == 1)
+                    mode = TessellationMode::Decimate;
+                else if ((tortureFrameCounter / frameCount) % 4 == 2)
+                    mode = TessellationMode::Tessellate;
+                else if ((tortureFrameCounter / frameCount) % 4 == 3)
+                    mode = TessellationMode::DecimateAll;
+
+                tortureFrameCounter++;
+
+                if (captureTorture && tortureFrameCounter > 20)
+                {
+                    captureTorture = false;
+                    torture = false;
+                    PIXEndCapture(false);
+                }
+            }
 
             //std::this_thread::sleep_for(std::chrono::milliseconds{ 62 });
         }
@@ -246,12 +278,17 @@ namespace
             }
             else if (evt.InputSource == Event::InputType::Keyboard && evt.mData1.mKC[0] == KC_L && evt.Action == Event::InputAction::Release)
             {
-                mode = TessellationMode::Decimate;
+                mode = TessellationMode::DecimateAll;
                 if (captureSimplify)
                 {
                     PIXBeginCapture(PIX_CAPTURE_GPU, nullptr);
                     std::this_thread::sleep_for(std::chrono::milliseconds{ 50 });
                 }
+                return true;
+            }
+            else if (evt.InputSource == Event::InputType::Keyboard && evt.mData1.mKC[0] == KC_Y && evt.Action == Event::InputAction::Release)
+            {
+                captureTorture = true;
                 return true;
             }
             else if (evt.InputSource == Event::InputType::Keyboard && evt.mData1.mKC[0] == KC_O && evt.Action == Event::InputAction::Release)
@@ -268,6 +305,29 @@ namespace
             else if (evt.InputSource == Event::InputType::Keyboard && evt.mData1.mKC[0] == KC_U && evt.Action == Event::InputAction::Release)
             {
                 singleStep = !singleStep;
+            }
+            else if (evt.InputSource == Event::InputType::Keyboard && evt.mData1.mKC[0] == KC_T && evt.Action == Event::InputAction::Release)
+            {
+                torture = !torture;
+
+                if (torture)
+                {
+                    singleStep = false;
+                    mode = TessellationMode::Tessellate;
+                    tortureFrameCounter = 0;
+
+
+                    if (captureTorture)
+                    {
+                        PIXBeginCapture(PIX_CAPTURE_GPU, nullptr);
+                        std::this_thread::sleep_for(std::chrono::milliseconds{ 50 });
+                    }
+                }
+                else
+                {
+                    singleStep = true;
+                    mode = TessellationMode::Pause;
+                }
             }
 
             return false;
@@ -302,13 +362,17 @@ namespace
         bool singleStep = true;
         bool update = false;
         bool captureSimplify = false;
+        bool captureTorture = false;
+        bool torture = false;
+        uint tortureFrameCounter = 0;
 
         enum class TessellationMode
         {
             Adaptive = 0,
             Tessellate = 1,
             Decimate = 2,
-            Pause = 3
+            Pause = 3,
+            DecimateAll = 4,
         }   mode = TessellationMode::Pause;
 
         static const std::chrono::high_resolution_clock Clock;

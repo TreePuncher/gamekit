@@ -1,5 +1,30 @@
 #include "CBT\CBT.hlsl"
 
+#define KEEP 0
+#define SPLIT 0x01
+#define SPLITCOMMANDMASK 0x3
+#define MERGE 0x08
+#define MERGEEDGE 0x10
+#define MERGEQUAD 0x20
+#define MERGECOMMITED 0x40
+#define MERGEMASK (0x08|0x10|0x20)
+#define SCHEDULED 0x1 << 30
+
+#define GROUPSIZE 64
+#define ALLOCATORDEPTH 17
+#define MERGEMAX 1024 * 64
+//#define ALLOCATIONMAX 27
+#define ALLOCATIONMAX 1024 * 128
+
+#define SplitCounter 0
+#define AllocationCounter 1
+#define AllocationStart 2
+#define NextListCounter 3
+#define MergeCounter 4
+
+#define INVALIDALLOCATION 0xffffffff
+
+
 [[fk::BeginRootSignatureDef(id=rootsig1)]]
 [[fk::DescriptorSet(UAVStructured(num=3) SRVStructured(num=2))]]
 
@@ -54,27 +79,6 @@ struct Allocation
 [[fk::StructuredBuffer(id=vertexBuffer, binding=0, type=HalfEdgeVertex)]]
 [[fk::StructuredBuffer(id=indexes, binding=1, type=uint)]]
 
-#define KEEP 0
-#define SPLIT 0x01
-#define SPLITCOMMANDMASK 0x3
-#define MERGE 0x08
-#define MERGEEDGE 0x10
-#define MERGEQUAD 0x20
-#define MERGEMASK (0x08|0x10|0x20)
-#define SCHEDULED 0x1 << 30
-
-#define GROUPSIZE 64
-#define ALLOCATORDEPTH 17
-#define MERGEMAX 1024 * 4
-#define ALLOCATIONMAX 1024 * 10
-
-#define SplitCounter 0
-#define AllocationCounter 1
-#define AllocationStart 2
-#define NextListCounter 3
-#define MergeCounter 4
-
-#define INVALIDALLOCATION 0xffffffff
 
 
 bool isSplit(uint32_t command)
@@ -137,7 +141,8 @@ template<typename TY>
 uint32_t Allocate(TY CBTBuffer, uint idx)
 {
 	const uint allocationIdx = DecodeIthZeroBitID(CBTBuffer, ALLOCATORDEPTH, idx);
-	SetBit(CBTBuffer, allocationIdx, 1, ALLOCATORDEPTH);
+	if (allocationIdx < ALLOCATIONMAX)
+		SetBit(CBTBuffer, allocationIdx, 1, ALLOCATORDEPTH);
 
 	return (allocationIdx < ALLOCATIONMAX) ? allocationIdx : INVALIDALLOCATION;
 }
@@ -327,7 +332,6 @@ void ClassifyMain(const uint3 XYZ : SV_DispatchThreadID)
 
 	const float4 o = float4(SubtractDemote(posLow, posHigh, CameraPOSl, CameraPOSh), 1.0);
                    
-
 	if (halfEdgeID > 23)
 		return;
 
@@ -368,8 +372,8 @@ void ClassifyMain(const uint3 XYZ : SV_DispatchThreadID)
 		return;
 
 	//if ((d < (63 - depth0) && d < 10)) 
-	if ((debug == 0 && d < (63 - depth0) && d < 5 && detailLevel > 14.0)||
-	    (debug == 0x01 && (d < (63 - depth0)) && d < 10)
+	if ((debug == 0 && d < (63 - depth0) && d < 15 && detailLevel > 14.0)||
+	    (debug == 0x01 && (d < (63 - depth0) && halfEdgeID < 3) && d < 15)
 	)
 	{ // check for split-ability
 		uint target0 = id;
@@ -382,7 +386,7 @@ void ClassifyMain(const uint3 XYZ : SV_DispatchThreadID)
 			{ // Edge
 				int currentAllocation = 0;
 				InterlockedAdd(counters[AllocationStart], 1, currentAllocation);
-				if (currentAllocation + 4 > ALLOCATIONMAX)
+				if ((currentAllocation + 1) >= ALLOCATIONMAX)
 					return;
 				
 				uint command0 = 0xffffffff;
@@ -405,7 +409,7 @@ void ClassifyMain(const uint3 XYZ : SV_DispatchThreadID)
 				{ // Twin Pair
 					int currentAllocation = 0;
 					InterlockedAdd(counters[AllocationStart], 4, currentAllocation);
-					if (currentAllocation + 4 > ALLOCATIONMAX)
+					if ((currentAllocation + 2) >= ALLOCATIONMAX)
 						return;
 
 					Schedule(twin0, twin1);
@@ -419,7 +423,8 @@ void ClassifyMain(const uint3 XYZ : SV_DispatchThreadID)
 	}
 	else if (
 	    debug == 0 && (d > 0 && detailLevel <= -50.0f) ||
-	    (d > 0 && (debug == 0x02)))
+	    (d > 0 && (debug == 0x02) && halfEdgeID > 1) ||
+		(d > 0 && (debug == 0x04)))
 	{
 		const Neighborset ns = neighbors[id];
 		const bool bit = b & 0x01;
@@ -442,11 +447,12 @@ void ClassifyMain(const uint3 XYZ : SV_DispatchThreadID)
 
 				if (index < MERGEMAX)
 				{
-					MergeList[4 * index + 0] = n0;
-					MergeList[4 * index + 1] = n1;
+					MergeList[4 * index + 0] = bs0 < bs1 ? n0 : n1;
+					MergeList[4 * index + 1] = bs0 < bs1 ? n1 : n0;
 					MergeList[4 * index + 2] = INVALIDALLOCATION;
 					MergeList[4 * index + 3] = INVALIDALLOCATION;
-					InterlockedOr(commands[n0], MERGEEDGE | MERGE);
+					InterlockedOr(commands[bs0 < bs1 ? n0 : n1], MERGEEDGE | MERGE);
+					InterlockedOr(commands[bs0 < bs1 ? n1 : n0], MERGE);
 					return;
 				}
 				else
@@ -475,11 +481,14 @@ void ClassifyMain(const uint3 XYZ : SV_DispatchThreadID)
 						InterlockedAdd(counters[MergeCounter], 1, index);
 						if (index < MERGEMAX)
 						{
-							MergeList[4 * index + 0] = n0;
-							MergeList[4 * index + 1] = n1;
-							MergeList[4 * index + 2] = n2;
-							MergeList[4 * index + 3] = n3;
-							InterlockedOr(commands[n0], MERGEQUAD);
+							MergeList[4 * index + 0] = bs0 < bs1 ? n0 : n1;
+							MergeList[4 * index + 1] = bs0 < bs1 ? n1 : n0;
+							MergeList[4 * index + 2] = bs2 < bs3 ? n3 : n2;
+							MergeList[4 * index + 3] = bs2 < bs3 ? n2 : n3;
+							InterlockedOr(commands[bs0 < bs1 ? n0 : n1], MERGEQUAD);
+							InterlockedOr(commands[bs0 < bs1 ? n1 : n0], MERGE);
+							InterlockedOr(commands[n2], MERGE);
+							InterlockedOr(commands[n3], MERGE);
 						}
 						else
 							InterlockedOr(commands[n0], MERGE);
@@ -509,7 +518,6 @@ void ReserveMain(const uint3 XYZ : SV_DispatchThreadID)
 		return;
 
 	const uint id = SplitList[XYZ.x];
-
 	if (id == INVALIDALLOCATION)
 		return;
 
@@ -536,9 +544,12 @@ Neighborset EmptyNeighborset()
 // Note that neighbor winding flips every other depth level
 Neighborset EvaluateNeighborN0(in const Neighborset parentNeighborSet, in const uint pair, in const uint thisIdx)
 {
+	const uint twinCommand =
+		(parentNeighborSet.twin != INVALIDALLOCATION) ? commands[parentNeighborSet.twin] & SPLITCOMMANDMASK : 0;
+	
 	Neighborset neighborSet;
 	neighborSet.next = pair;
-	neighborSet.prev = parentNeighborSet.twin;
+	neighborSet.prev = twinCommand == 0 ? parentNeighborSet.twin : allocationTable[parentNeighborSet.twin].idx;
 	neighborSet.twin = parentNeighborSet.prev;
 
     return neighborSet;
@@ -579,41 +590,21 @@ void BisectMain(const uint3 XYZ : SV_DispatchThreadID) // Realize allocations, c
 		const uint64_t twinBisector			= parentNeighbors.twin != INVALIDALLOCATION ? bisectors[parentNeighbors.twin] : 0xffffffffffffffff;
 		Allocation newNeighbor				= allocationTable[id];
 		
-		const bool bit = parentNeighbors.twin != INVALIDALLOCATION ? bisector < twinBisector : true;
-
 		if (newNeighbor.idx == INVALIDALLOCATION)
 			commands[id] = 0;
 
-		bisectors[id]				= bit ? bisector * 2 : bisector * 2 + 1;
-		bisectors[newNeighbor.idx]	= bit ? bisector * 2 + 1 : bisector * 2;
+		bisectors[id]				= bisector * 2;
+		bisectors[newNeighbor.idx]	= bisector * 2 + 1;
 
-		if (bit) 
-			neighbors[id] = EvaluateNeighborN0(parentNeighbors, newNeighbor.idx, id);
-		else
-			neighbors[id] = EvaluateNeighborN1(parentNeighbors, newNeighbor.idx, id);
+		neighbors[id] = EvaluateNeighborN0(parentNeighbors, newNeighbor.idx, id);
+		Neighborset neighborSet;
+		neighborSet.next = parentNeighbors.twin;
+		neighborSet.prev = id;
+		neighborSet.twin = parentNeighbors.next;
 
-		if (bit)
-		{
-			Neighborset neighborSet;
-			neighborSet.next = parentNeighbors.twin != INVALIDALLOCATION ? allocationTable[parentNeighbors.twin].idx : INVALIDALLOCATION;
-			neighborSet.prev = id;
-			neighborSet.twin = parentNeighbors.next;
-			newNeighbor.edge = parentNeighbors.next;
+		neighbors[newNeighbor.idx] = neighborSet;
 
-			neighbors[newNeighbor.idx] = neighborSet;
-		}
-		else
-		{
-			Neighborset neighborSet;
-			neighborSet.next = id;
-			neighborSet.prev = allocationTable[parentNeighbors.twin].idx;
-			neighborSet.twin = parentNeighbors.prev;
-			newNeighbor.edge = parentNeighbors.prev;
-
-			neighbors[newNeighbor.idx] = neighborSet;
-		}
-
-		allocationTable[id]			= newNeighbor;
+		allocationTable[id].edge	= parentNeighbors.next;
 	    commands[newNeighbor.idx]	= SPLITCOMMANDMASK;
 	}
 }
@@ -702,7 +693,7 @@ void MergeMain(const uint3 XYZ : SV_DispatchThreadID)
 
 			const uint next = neighbors[n1].twin;
 			const uint prev = neighbors[n0].twin;
-			const uint twin = neighbors[n0].prev;
+			const uint twin = 0xffffffff;
 			neighbors[n0].next = next;
 			neighbors[n0].prev = prev;
 			neighbors[n0].twin = twin;
@@ -713,6 +704,9 @@ void MergeMain(const uint3 XYZ : SV_DispatchThreadID)
 			allocationTable[n1] = a;
 			allocationTable[n0] = a;
 			Free(cbt, n1);
+
+			commands[n0] = MERGEEDGE | MERGECOMMITED;
+			commands[n1] = MERGECOMMITED;
 		}
 	}
 	else if ((command0 & (MERGEQUAD | SPLITCOMMANDMASK)) == MERGEQUAD)
@@ -751,8 +745,8 @@ void MergeMain(const uint3 XYZ : SV_DispatchThreadID)
 			allocationTable[n2] = a;
 			allocationTable[n3] = a;
 			
-			const uint next1 = neighbors[n3].twin;
-			const uint prev1 = neighbors[n2].twin;
+			const uint next1 = neighbors[n2].twin;
+			const uint prev1 = neighbors[n3].twin;
 			neighbors[n3].next = next1;
 			neighbors[n3].prev = prev1;
 			neighbors[n3].twin = n0;
@@ -762,6 +756,11 @@ void MergeMain(const uint3 XYZ : SV_DispatchThreadID)
 
 			bisectors[n1] = 0xffffffffffffffff;
 			bisectors[n2] = 0xffffffffffffffff;
+
+			commands[n0] = MERGEQUAD | MERGECOMMITED;
+			commands[n1] = MERGECOMMITED;
+			commands[n2] = MERGECOMMITED;
+			commands[n3] = MERGECOMMITED;
 		}
 	}
 }
@@ -776,13 +775,21 @@ void EvaluateParentNeighbors_EDGE(
 
 	if (next != INVALIDALLOCATION)
 	{
-		if (neighbors[next].prev != n0)
+		uint p = neighbors[next].prev;
+
+		if (p == n1 || p == n0)
+			neighbors[next].prev = n0;
+		else
 			neighbors[next].twin = n0;
 	}
 
 	if (prev != INVALIDALLOCATION)
 	{
-		if (neighbors[prev].next != n0)
+		uint n = neighbors[prev].next;
+
+		if (n == n0)
+			neighbors[prev].next = n0;
+		else
 			neighbors[prev].twin = n0;
 	}
 }
@@ -794,35 +801,8 @@ void EvaluateParentNeighbors_QUAD(
     in const uint n2,
     in const uint n3)
 {
-	uint next0 = neighbors[n0].next;
-	uint prev0 = neighbors[n0].prev;
-
-	if (next0 != INVALIDALLOCATION)
-	{
-		if (neighbors[next0].prev != n0)
-			neighbors[next0].twin = n0;
-	}
-
-	if (prev0 != INVALIDALLOCATION)
-	{
-		if (neighbors[prev0].next != n0)
-			neighbors[prev0].twin = n0;
-	}
-
-	uint next1 = neighbors[n2].next;
-	uint prev1 = neighbors[n2].prev;
-
-	if (next1 != INVALIDALLOCATION)
-	{
-		if (neighbors[next1].prev != n3)
-			neighbors[next1].twin = n3;
-	}
-	
-	if (prev1 != INVALIDALLOCATION)
-	{
-		if (neighbors[prev1].next != n3)  
-			neighbors[prev1].twin = n3;
-	}
+	EvaluateParentNeighbors_EDGE(n0, n1);
+	EvaluateParentNeighbors_EDGE(n3, n2);
 }
 
 [[fk::RootSignature(id=rootsig1)]]
@@ -840,15 +820,16 @@ void MergeNeighborsMain_1(const uint3 XYZ : SV_DispatchThreadID)
 	const uint command0		= commands[n0];
 	const uint command1		= commands[n1];
 	
-	if ((command0 & (MERGEEDGE | SPLITCOMMANDMASK)) == MERGEEDGE && (command1 & (MERGE | SPLITCOMMANDMASK)) == MERGE)
+	if (command0 == (MERGEEDGE | MERGECOMMITED) &&
+		command1 == MERGECOMMITED)
 	{
 		uint next = neighbors[n0].next;
 		uint prev = neighbors[n0].prev;
 
 		if(next != INVALIDALLOCATION)
 		{
-			const uint c = commands[next] & MERGEMASK;
-			if (c != 0)
+			const uint c = commands[next] & MERGECOMMITED;
+			if (c == MERGECOMMITED)
 			{
 				next = allocationTable[next].idx;
 				neighbors[n0].next = next;
@@ -857,8 +838,8 @@ void MergeNeighborsMain_1(const uint3 XYZ : SV_DispatchThreadID)
 
 		if(prev != INVALIDALLOCATION)
 		{
-			const uint c = commands[prev] & MERGEMASK;
-			if (c != 0)
+			const uint c = commands[prev] & MERGECOMMITED;
+			if (c == MERGECOMMITED)
 			{
 				prev = allocationTable[prev].idx;
 				neighbors[n0].prev = prev;
@@ -877,10 +858,10 @@ void MergeNeighborsMain_1(const uint3 XYZ : SV_DispatchThreadID)
 	const uint command2 = commands[n2];
     const uint command3 = commands[n3];
 
-	if ((command0 & (MERGEQUAD | SPLITCOMMANDMASK)) == MERGEQUAD &&
-	    (command1 & (MERGE | SPLITCOMMANDMASK)) == MERGE &&
-		(command2 & (MERGE | SPLITCOMMANDMASK)) == MERGE && 
-		(command3 & (MERGE | SPLITCOMMANDMASK)) == MERGE)
+	if (command0 == (MERGEQUAD | MERGECOMMITED) &&
+	    command1 == MERGECOMMITED &&
+		command2 == MERGECOMMITED &&
+		command3 == MERGECOMMITED)
 	{
 		uint next0 = neighbors[n0].next;
 		uint prev0 = neighbors[n0].prev;
@@ -889,8 +870,8 @@ void MergeNeighborsMain_1(const uint3 XYZ : SV_DispatchThreadID)
 		
 		if (next0 != INVALIDALLOCATION)
 		{
-			const uint c = commands[next0] & MERGEMASK;
-			if (c != 0)
+			const uint c = commands[next0] & MERGECOMMITED;
+			if (c == MERGECOMMITED)
 			{
 				next0 = allocationTable[next0].idx;
 				neighbors[n0].next = next0;
@@ -899,8 +880,8 @@ void MergeNeighborsMain_1(const uint3 XYZ : SV_DispatchThreadID)
 
 		if (prev0 != INVALIDALLOCATION)
 		{
-			const uint c = commands[prev0] & MERGEMASK;
-			if (c != 0)
+			const uint c = commands[prev0] & MERGECOMMITED;
+			if (c == MERGECOMMITED)
 			{
 				prev0 = allocationTable[prev0].idx;
 				neighbors[n0].prev = prev0;
@@ -909,8 +890,8 @@ void MergeNeighborsMain_1(const uint3 XYZ : SV_DispatchThreadID)
 
 		if (next1 != INVALIDALLOCATION)
 		{
-			const uint c1 = commands[next1] & MERGEMASK;
-			if (c1 != 1)
+			const uint c1 = commands[next1] & MERGECOMMITED;
+			if (c1 == MERGECOMMITED)
 			{
 				next1 = allocationTable[next1].idx;
 				neighbors[n3].next = next1;
@@ -919,8 +900,8 @@ void MergeNeighborsMain_1(const uint3 XYZ : SV_DispatchThreadID)
 
 		if (prev1 != INVALIDALLOCATION)
 		{
-			const uint c = commands[prev1] & MERGEMASK;
-			if (c != 1)
+			const uint c = commands[prev1] & MERGECOMMITED;
+			if (c == MERGECOMMITED)
 			{
 				prev1 = allocationTable[prev1].idx;
 				neighbors[n3].prev = prev1;
@@ -946,7 +927,8 @@ void MergeNeighborsMain_2(const uint3 XYZ : SV_DispatchThreadID)
 	const uint command0 = commands[n0];
 	const uint command1 = commands[n1];
 	
-	if ((command0 & (MERGEEDGE | SPLITCOMMANDMASK)) == MERGEEDGE && (command1 & (MERGE | SPLITCOMMANDMASK)) == MERGE)
+	if (command0 == (MERGEEDGE | MERGECOMMITED) &&
+		command1 == MERGECOMMITED)
 	{
 		EvaluateParentNeighbors_EDGE(n0, n1);
 		return;
@@ -961,12 +943,12 @@ void MergeNeighborsMain_2(const uint3 XYZ : SV_DispatchThreadID)
 	const uint command2 = commands[n2];
 	const uint command3 = commands[n3];
 
-	if ((command0 & (MERGEQUAD | SPLITCOMMANDMASK)) == MERGEQUAD &&
-	    (command1 & (MERGE | SPLITCOMMANDMASK)) == MERGE &&
-		(command2 & (MERGE | SPLITCOMMANDMASK)) == MERGE &&
-		(command3 & (MERGE | SPLITCOMMANDMASK)) == MERGE)
+	if (command0 == (MERGEQUAD | MERGECOMMITED)  &&
+	    command1 == MERGECOMMITED &&
+		command2 == MERGECOMMITED &&
+		command3 == MERGECOMMITED)
 	{
-		EvaluateParentNeighbors_QUAD(n0, n1, n3, n2);
+		EvaluateParentNeighbors_QUAD(n0, n1, n2, n3);
 		return;
 	}
 }

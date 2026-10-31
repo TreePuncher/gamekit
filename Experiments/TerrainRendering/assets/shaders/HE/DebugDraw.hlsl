@@ -2,15 +2,18 @@
 #define ALLOCATORDEPTH 17
 #define MERGECOMMANDMASK (0x20|0x10|0x08)
 #define SPLITCOMMANDMASK 0x07
+#define MERGECOMMITED 0x40
 
 [[fk::BeginRootSignatureDef(id=rootsig1)]]
 [[fk::RootFlags(ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT)]]
 [[fk::DescriptorSet(SRVTexture(num=unbounded))]]
 
 
-struct BisectorNeighbors
+struct Neighborset
 {
-	uint32_t neighbor[3];
+	uint twin;
+	uint next;
+	uint prev;
 };
 
 struct HEEdge
@@ -33,6 +36,7 @@ struct HalfEdgeVertex
 [[fk::StructuredBuffer(id=indexes, binding=2, type=uint)]]
 [[fk::StructuredBuffer(id=cbt, binding=3, type=uint)]]
 [[fk::StructuredBuffer(id=commands, binding=4, type=uint)]]
+[[fk::StructuredBuffer(id=neighbors, binding=5, type=Neighborset)]]
 
 [[fk::CBV(binding=0)]]
 {
@@ -217,16 +221,40 @@ VMain_out DrawHEVMain(uint vertexID : SV_VertexID)
 	//OUT.color		= float4(colors[d % 9], id); //float4(colors[ID % 3], ID / 3);
 	//OUT.color		= float4(colors[id % 3], id);
 	//OUT.color		= float4(float3(1, 1, 1), id);
-
-	uint command = commands[id];
-	if (command == 0)
-		OUT.color = float4(1, 1, 1, id);
-	else if ((command & SPLITCOMMANDMASK) != 0)
-		OUT.color = float4(1, 0, 0, id);
-	else if ((command & MERGECOMMANDMASK) != 0)
-		OUT.color = float4(0, 1, 0, id);
+	OUT.color = float4(1, 1, 1, id);
+	
+	if (true)
+	{
+		uint command = commands[id];
+		if (command == 0)
+			OUT.color = float4(1, 1, 1, id);
+		else if ((command & SPLITCOMMANDMASK) != 0)
+			OUT.color = float4(1, 0, 0, id);
+		else if ((command & MERGECOMMITED) != 0)
+			OUT.color = float4(0, 1, 0, id);
+		else
+			OUT.color = float4(1, 0, 1, id);
+	}
 	else
-		OUT.color = float4(1, 0, 1, id);
+	{
+		Neighborset ns = neighbors[id];
+		uint t = 0xffffffff;
+		uint n = 0xffffffff;
+		uint p = 0xffffffff;
+
+		if (ns.twin != 0xffffffff)
+			t = neighbors[ns.twin].twin;
+		if (ns.prev != 0xffffffff)
+			n = neighbors[ns.prev].next;
+		if (ns.next != 0xffffffff)
+			p = neighbors[ns.next].prev;
+
+		if (n != 0xffffffff && n != id)
+			OUT.color.y = 0;
+
+		if (p != 0xffffffff && p != id)
+			OUT.color.z = 0;
+	}
 	
 	float3 d0;
 	CreateWireframeArgs(POS_RS[0], POS_RS[1], POS_RS[2], d0);

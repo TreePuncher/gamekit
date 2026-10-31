@@ -283,6 +283,7 @@ namespace FlexKit
 				builder.NonPixelShaderResource(planet.heMesh.bisectorBuffer);
 				builder.NonPixelShaderResource(planet.heMesh.cbtBuffer.GetBuffer());
 				builder.ReadTransition(commandBuffer, DASPixelShaderResource, { DeviceSyncPoint::Sync_Compute, DeviceSyncPoint::Sync_PixelShader });
+				builder.NonPixelShaderResource(planet.heMesh.neighborBuffer);
 
 				auto argumentBuffer = builder.AcquireVirtualResource(GPUResourceDesc::UAVResource(1024), DeviceAccessState::DASUAV);
 				builder.SetDebugName(argumentBuffer, "argumentBuffer");
@@ -319,6 +320,7 @@ namespace FlexKit
 				ctx.SetGraphicsShaderResourceView(2, planet.heMesh.indexBuffer);
 				ctx.SetGraphicsShaderResourceView(3, planet.heMesh.cbtBuffer.GetBuffer());
 				ctx.SetGraphicsShaderResourceView(4, resources.GetResource(commandBuffer));
+				ctx.SetGraphicsShaderResourceView(5, planet.heMesh.neighborBuffer);
 				ctx.SetGraphicsConstantValue(16, &wtf, 0);
 				ctx.SetGraphicsConstantValue(3, &posDF.high, 16);
 				ctx.SetGraphicsConstantValue(3, &posDF.low, 20);
