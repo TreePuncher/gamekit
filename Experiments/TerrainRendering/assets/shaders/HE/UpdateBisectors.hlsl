@@ -88,7 +88,7 @@ bool isSplit(uint32_t command)
 
 [[fk::CBV(binding=0)]]
 {
-	Frustum f;
+	//Frustum f;
 	float4x4 View;
 	float4x4 ViewI;
 	float4x4 Proj;
@@ -227,22 +227,30 @@ bool Intersects(const in Frustum frustum, const in float3x3 tri)
 }
 
 
-float TriangleLevelOfDetail_Perspective(in const float3x3 verts, in const Frustum f)
+float TriangleLevelOfDetail_Perspective(in const float3x3 verts /*, in const Frustum f*/)
 {
-	if (dot(verts[0], float3(1, 0, 0)) > 0.75f && 
-	    dot(verts[1], float3(1, 0, 0)) > 0.75f && 
-	    dot(verts[2], float3(1, 0, 0)) > 0.75f)
-		return 100.0f;
+	if (verts[0].z > 0.0 && verts[1].z > 0.0 && verts[2].z > -0.0)
+		return -100.0f;
 	
-	if (dot(verts[0], float3(-1, 0, 0)) > 0.25f &&
-	    dot(verts[1], float3(-1, 0, 0)) > 0.25f &&
-	    dot(verts[2], float3(-1, 0, 0)) > 0.25f)
+	float3 n = cross(normalize(verts[0] - verts[1]), normalize(verts[0] - verts[2]));
+	
+	if (dot(n, float3(0, 0, -1)) > -0.2)
 		return -100.0f;
 
-	return 0.0f;
+	float4 vp0 = mul(Proj, float4(verts[0], 1));
+	float4 vp1 = mul(Proj, float4(verts[1], 1));
+	float4 vp2 = mul(Proj, float4(verts[2], 1));
 
-	//if (!Intersects(f, verts))
-	//	return 0.0f;
+	vp0.xyz /= vp0.w;
+	vp1.xyz /= vp1.w;
+	vp2.xyz /= vp2.w;
+	
+	bool t0 = (vp0.x > 1.0 || vp0.y > 1.0 || vp0.x < -1.0 || vp0.y < -1.0);
+	bool t1 = (vp1.x > 1.0 || vp1.y > 1.0 || vp1.x < -1.0 || vp1.y < -1.0);
+	bool t2 = (vp2.x > 1.0 || vp2.y > 1.0 || vp2.x < -1.0 || vp2.y < -1.0);
+
+	if (t0 && t1 && t2)
+		return -100.0f;
 	
 	const float3 v0 = verts[0];
 	const float3 v2 = verts[2];
@@ -252,7 +260,8 @@ float TriangleLevelOfDetail_Perspective(in const float3x3 verts, in const Frustu
 	const float distanceToEdgeSqr = dot(edgeCenter, edgeCenter);
 	const float edgeLengthSqr = dot(edgeVector, edgeVector);
 
-	return 16.04509354 + log2(edgeLengthSqr / distanceToEdgeSqr);
+	//return 16.04509354 + log2(edgeLengthSqr / distanceToEdgeSqr);
+	return 12.04509354 + log2(edgeLengthSqr / distanceToEdgeSqr);
 }
 
 void Schedule(in const uint twin0, in const uint twin1)
@@ -283,20 +292,11 @@ float3 SubtractDemote(float3 lhs_low, float3 lhs_high, float3 rhs_low, float3 rh
 	return high + low;
 }
 
-[[fk::RootSignature(id=rootsig1)]]
-[numThreads(GROUPSIZE, 1, 1)]
-void ClassifyMain(const uint3 XYZ : SV_DispatchThreadID)
+
+float3x3 CalculateM(in const uint64_t b)
 {
-	if (XYZ.x >= count)
-		return;
-	
-	uint32_t id = DecodeBitIdx(cbt, ALLOCATORDEPTH, XYZ.x);
-	uint64_t b	= bisectors[id];
-
 	const uint64_t d = (log2(b) + (63 - depth0)) - 63;
-	const uint64_t end = (b >> d);
-	const uint64_t halfEdgeID = end - (1 << depth0);
-
+	
 	static float3x3 m0 =
 	    float3x3(
 			1, 0, 0,
@@ -322,6 +322,9 @@ void ClassifyMain(const uint3 XYZ : SV_DispatchThreadID)
 			        0, 0, 1,
 			        0, 1, 0);
 
+	const uint64_t end = (b >> d);
+	const uint64_t halfEdgeID = end - (1 << depth0);
+
 	uint64_t h = b;
 	while (h != end && h > 0)
 	{
@@ -329,20 +332,35 @@ void ClassifyMain(const uint3 XYZ : SV_DispatchThreadID)
 		m = mul(m, b ? m1 : m0);
 		h = h / 2;
 	}
+	
+	return m;
+}
 
-	const float4 o = float4(SubtractDemote(posLow, posHigh, CameraPOSl, CameraPOSh), 1.0);
-                   
-	if (halfEdgeID > 23)
+[[fk::RootSignature(id=rootsig1)]]
+[numThreads(GROUPSIZE, 1, 1)]
+void ClassifyMain(const uint3 XYZ : SV_DispatchThreadID)
+{
+	if (XYZ.x >= count)
 		return;
+	
+	uint32_t id = DecodeBitIdx(cbt, ALLOCATORDEPTH, XYZ.x);
+	uint64_t b	= bisectors[id];
 
+	const uint64_t d = (log2(b) + (63 - depth0)) - 63;
+	const uint64_t end = (b >> d);
+	const uint64_t halfEdgeID = end - (1 << depth0);
+
+	const float3x3 m = CalculateM(b);
+	const float3 o = SubtractDemote(posLow, posHigh, CameraPOSl, CameraPOSh);
+                   
 	const uint i0 = indexes[(3 * halfEdgeID + 0)];
 	const uint i1 = indexes[(3 * halfEdgeID + 1)];
 	const uint i2 = indexes[(3 * halfEdgeID + 2)];
 	 
-	float4 POS_WS[3];
-	POS_WS[0] = mul(WT, float4(vertexBuffer[i0].xyz, 1.0f));
-	POS_WS[1] = mul(WT, float4(vertexBuffer[i1].xyz, 1.0f));
-	POS_WS[2] = mul(WT, float4(vertexBuffer[i2].xyz, 1.0f));
+	float3 POS_WS[3];
+	POS_WS[0] = mul(WT, vertexBuffer[i0].xyz);
+	POS_WS[1] = mul(WT, vertexBuffer[i1].xyz);
+	POS_WS[2] = mul(WT, vertexBuffer[i2].xyz);
 
     //POS_WS[0] = float4(vertexBuffer[i0].xyz, 1.0f);
 	//POS_WS[1] = float4(vertexBuffer[i1].xyz, 1.0f);
@@ -358,22 +376,17 @@ void ClassifyMain(const uint3 XYZ : SV_DispatchThreadID)
 	float3x3 posM =
 		mul(m,
 		    float3x3(
-				POS_WS[0].xyz,
-				POS_WS[1].xyz,
-                POS_WS[2].xyz));
+				POS_WS[0],
+				POS_WS[1],
+                POS_WS[2]));
 
-	posM[0] = (posM[0]);
-	posM[1] = (posM[1]);
-	posM[2] = (posM[2]);
+	posM[0] = mul(View, float4(normalize(posM[0]) * 100.0f + o, 1));
+	posM[1] = mul(View, float4(normalize(posM[1]) * 100.0f + o, 1));
+	posM[2] = mul(View, float4(normalize(posM[2]) * 100.0f + o, 1));
+	const float detailLevel = TriangleLevelOfDetail_Perspective(posM);
 
-	const float detailLevel = TriangleLevelOfDetail_Perspective(posM, f);
-
-	if (debug == 3)
-		return;
-
-	//if ((d < (63 - depth0) && d < 10)) 
-	if ((debug == 0 && d < (63 - depth0) && d < 15 && detailLevel > 14.0)||
-	    (debug == 0x01 && (d < (63 - depth0) && halfEdgeID < 3) && d < 15)
+	if ((debug == 0 && d < (63 - depth0) && detailLevel > 1.0)||
+	    (debug == 0x01 && (d < (63 - depth0)))
 	)
 	{ // check for split-ability
 		uint target0 = id;
@@ -422,8 +435,8 @@ void ClassifyMain(const uint3 XYZ : SV_DispatchThreadID)
 		}
 	}
 	else if (
-	    debug == 0 && (d > 0 && detailLevel <= -50.0f) ||
-	    (d > 0 && (debug == 0x02) && halfEdgeID > 1) ||
+	    debug == 0 && (d > 0 && detailLevel < -1.0f) ||
+	    (d > 0 && (debug == 0x02)) ||
 		(d > 0 && (debug == 0x04)))
 	{
 		const Neighborset ns = neighbors[id];
@@ -504,8 +517,6 @@ void ClassifyMain(const uint3 XYZ : SV_DispatchThreadID)
 		}
 		else
 			InterlockedOr(commands[n0], MERGE);
-
-		return;
 	}
 }
 

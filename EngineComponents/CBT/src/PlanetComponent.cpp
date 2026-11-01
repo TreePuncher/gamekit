@@ -8,7 +8,7 @@
 #ifdef _DEBUG
 #define DEBUGSHADERS true
 #else
-#define DEBUGSHADERS true
+#define DEBUGSHADERS false
 #endif
 
 namespace FlexKit
@@ -390,11 +390,11 @@ namespace FlexKit
 
 				struct
 				{
-					const Frustum f;
 					Camera::ConstantBuffer c;
+					//const Frustum f;
 				} cameraConstants{
-					.f = GetFrustumVS(activeCamera),
-					.c = GetCameraConstants(activeCamera)
+					.c = GetCameraConstants(activeCamera),
+					//.f = GetFrustumVS(activeCamera),
 				};
 
 				CBPushBuffer cbBuffer = resources.ReserveCB(AlignedSize(sizeof(cameraConstants)));

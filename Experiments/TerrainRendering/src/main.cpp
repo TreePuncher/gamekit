@@ -22,7 +22,7 @@ using namespace std::chrono_literals;
 
 namespace
 {
-    const bool useCube = true;
+    const bool useGeoSphere = true;
 
     struct TerrainRenderingState : ExampleState
     {
@@ -60,13 +60,14 @@ namespace
 
             camera.SetCameraNode(cameraNode);
             camera.SetCameraAspectRatio(GetRenderWindow().GetAspectRatio());
-            cameraNodeView.TranslateWorld({ offset, offset, 4 });
+            cameraNodeView.TranslateWorld({ offset, offset + 101.09, 4 });
+            cameraNodeView.Pitch(-pi / 6.0);
             activeCamera    = camera;
 
 
             const char* testMesh = nullptr;
-            if (useCube)
-                testMesh = R"(assets\testCube.obj)";
+            if (useGeoSphere)
+                testMesh = R"(assets\geosphere.obj)";
             else 
                 testMesh = R"(assets\testQuad.obj)";
 
@@ -74,7 +75,7 @@ namespace
             auto& planetView = planetObj->AddView<PlanetView>(testMesh, GetAllocator());
 
             auto& planetData = planetView.GetData();
-            if (useCube)
+            if (useGeoSphere)
                 planetNodeView.TranslateWorld({ offset, offset, 0 });
             else
                 planetNodeView.TranslateWorld({ offset, offset, -2 });
@@ -92,7 +93,7 @@ namespace
                         });
                 });
 
-            SetVSync(true);
+            SetVSync(vsync);
         }
 
         ~TerrainRenderingState() override
@@ -108,9 +109,16 @@ namespace
         UpdateTask* Update(EngineCore& core, UpdateDispatcher& dispatcher, double dt) override
         {
             a = Clock.now();
-            if (useCube)
-                Yaw(*planetObj, dt / 2.0f);
+            if (useGeoSphere)
+            {
+                SetPositionW(GetSceneNode(*planetObj), double3{ 0, 0, 4.0 + -150 * (1 + cos(runningTime)) / 2.0f});
+                //Yaw(*planetObj, dt / 2.0f);
+            }
                 //Yaw(*planetObj, 1.0 / 60.0);
+
+
+            if (run)
+                runningTime += dt;
 
             return nullptr;
         }
@@ -124,8 +132,9 @@ namespace
             ImGui::SetNextWindowPos({ 0, 0 });
             if (ImGui::Begin("Info", nullptr))
             {
-#if _DEBUG
-                ImGui::Text("Debug build");
+#if 1
+                //ImGui::Text("Debug build");
+                ImGui::Text("Release build: " __DATE__);
 #else
                 ImGui::Text("Release build: " __DATE__);
 #endif
@@ -138,7 +147,7 @@ namespace
                     "DecimateAll",
                 };
 
-#if _DEBUG
+#if 1
                 ImGui::Combo("SubDiv Mode", (int*)&mode, modeTexts, 5);
 
                 if (captureSimplify)
@@ -268,6 +277,14 @@ namespace
         {
             if (evt.InputSource == Event::InputType::Keyboard && evt.mData1.mKC[0] == KC_P && evt.Action == Event::InputAction::Release)
             {
+                if (mode == TessellationMode::Pause)
+                    mode = TessellationMode::Adaptive;
+                else if (mode == TessellationMode::Adaptive)
+                    mode = TessellationMode::Pause;
+                else
+                    mode = TessellationMode::Adaptive;
+                
+                singleStep = false;
                 update = !update;
                 return true;
             }
@@ -305,6 +322,7 @@ namespace
             else if (evt.InputSource == Event::InputType::Keyboard && evt.mData1.mKC[0] == KC_U && evt.Action == Event::InputAction::Release)
             {
                 singleStep = !singleStep;
+                return true;
             }
             else if (evt.InputSource == Event::InputType::Keyboard && evt.mData1.mKC[0] == KC_T && evt.Action == Event::InputAction::Release)
             {
@@ -328,6 +346,19 @@ namespace
                     singleStep = true;
                     mode = TessellationMode::Pause;
                 }
+                 
+                return true;
+            }
+            else if (evt.InputSource == Event::InputType::Keyboard && evt.mData1.mKC[0] == KC_V && evt.Action == Event::InputAction::Release)
+            {
+                SetVSync(vsync);
+                vsync = !vsync;
+                return true;
+            }
+            else if (evt.InputSource == Event::InputType::Keyboard && evt.mData1.mKC[0] == KC_SPACE && evt.Action == Event::InputAction::Pressed)
+            {
+                run = !run;
+                return true;
             }
 
             return false;
@@ -364,7 +395,11 @@ namespace
         bool captureSimplify = false;
         bool captureTorture = false;
         bool torture = false;
+        bool vsync = true;
         uint tortureFrameCounter = 0;
+
+        bool run = true;
+        double runningTime = 0.0;
 
         enum class TessellationMode
         {

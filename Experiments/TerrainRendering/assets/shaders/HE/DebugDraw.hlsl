@@ -112,6 +112,46 @@ void CreateWireframeArgs(float4 xyz0, float4 xyz1, float4 xyz2, out float3 d)
 	d[2] = area / length(v2);
 }
 
+float TriangleLevelOfDetail_Perspective(in const float3x3 verts /*, in const Frustum f*/)
+{
+	if (verts[0].z < 0.0 && verts[1].z < 0.0 && verts[2].z < 0.0)
+		return -100.0f;
+	
+	float3 n = cross(normalize(verts[0] - verts[1]), normalize(verts[0] - verts[2]));
+	
+	if (dot(n, float3(0, 0, -1)) > 0.25f)
+		return -100.0f;
+
+	float4 vp0 = mul(Proj, float4(verts[0], 1));
+	float4 vp1 = mul(Proj, float4(verts[1], 1));
+	float4 vp2 = mul(Proj, float4(verts[2], 1));
+
+	vp0.xyz /= vp0.w;
+	vp1.xyz /= vp1.w;
+	vp2.xyz /= vp2.w;
+	
+	bool t0 = (vp0.x > 1.0 || vp0.y > 1.0 || vp0.x < -1.0 || vp0.y < -1.0);
+	bool t1 = (vp1.x > 1.0 || vp1.y > 1.0 || vp1.x < -1.0 || vp1.y < -1.0);
+	bool t2 = (vp2.x > 1.0 || vp2.y > 1.0 || vp2.x < -1.0 || vp2.y < -1.0);
+
+	if(t0 && t1 && t2)
+		return -100.0f;
+	
+	//if (!Intersects(f, verts))
+	//	return 0.0f;
+	
+		const float3 v0 = verts[0];
+	const float3 v2 = verts[2];
+	
+	const float3 edgeCenter = (v0 + v2) / 2;
+	const float3 edgeVector = (v2 - v0);
+	const float distanceToEdgeSqr = dot(edgeCenter, edgeCenter);
+	const float edgeLengthSqr = dot(edgeVector, edgeVector);
+
+	//return 16.04509354 + log2(edgeLengthSqr / distanceToEdgeSqr);
+	return 12 + log2(edgeLengthSqr / distanceToEdgeSqr);
+}
+
 [[fk::RootSignature(id=rootsig1)]]
 VMain_out DrawHEVMain(uint vertexID : SV_VertexID)
 {
@@ -161,13 +201,13 @@ VMain_out DrawHEVMain(uint vertexID : SV_VertexID)
 	const uint64_t	halfEdgeID	= end - (1 << depth0);
 
 	//if (halfEdgeID == 0xffffffff)
-	if (halfEdgeID > 23)
-	{
-		VMain_out OUT;
-		OUT.position	= float4(0, 0, 0, halfEdgeID);
-		OUT.color		= float4(0, 0, 0, d);
-		return OUT;
-	}
+	//if (halfEdgeID > 23)
+	//{
+	//	VMain_out OUT;
+	//	OUT.position	= float4(0, 0, 0, halfEdgeID);
+	//	OUT.color		= float4(0, 0, 0, d);
+	//	return OUT;
+	//}
 
 	uint i0 = indexes[(3 * halfEdgeID + 0)];
 	uint i1 = indexes[(3 * halfEdgeID + 1)];
@@ -201,11 +241,27 @@ VMain_out DrawHEVMain(uint vertexID : SV_VertexID)
 
 	const float3 finalPos	= (posM[cornerID]);
 	const float3 o			= SubtractDemote(posLow, posHigh, CameraPOSl, CameraPOSh);
+
+	const float3 n0 = normalize(posM[0]);
+	const float3 n1 = normalize(posM[1]);
+	const float3 n2 = normalize(posM[2]);
+
+	const float a0 = 3.14159 * (0.5f + 0.5f * dot(n0, float3(0, 1, 0)));
+	const float a1 = 3.14159 * (0.5f + 0.5f * dot(n1, float3(0, 1, 0)));
+	const float a2 = 3.14159 * (0.5f + 0.5f * dot(n2, float3(0, 1, 0)));
+	
+	const float s0 = 0.05f * cos(a0 * 10.0f) + 0.005f * cos(a0 * 20.0f) + 0.015f * cos(a0 * 40.0f);
+	const float s1 = 0.05f * cos(a1 * 10.0f) + 0.005f * cos(a1 * 20.0f) + 0.015f * cos(a1 * 40.0f);
+	const float s2 = 0.05f * cos(a2 * 10.0f) + 0.005f * cos(a2 * 20.0f) + 0.015f * cos(a2 * 40.0f);
+
+	const float3 pos0 = normalize(posM[0]) * 100.0f;
+	const float3 pos1 = normalize(posM[1]) * 100.0f;
+	const float3 pos2 = normalize(posM[2]) * 100.0f;
 	
 	float3 POS_WS[3];
-	POS_WS[0] = mul(WT, float4((posM[0]), 1));
-	POS_WS[1] = mul(WT, float4((posM[1]), 1));
-	POS_WS[2] = mul(WT, float4((posM[2]), 1));
+	POS_WS[0] = mul(WT, float4(pos0, 1));
+	POS_WS[1] = mul(WT, float4(pos1, 1));
+	POS_WS[2] = mul(WT, float4(pos2, 1));
 	
 	float4 POS_RS[3];
 	POS_RS[0] = mul(PV, float4(POS_WS[0] + o, 1));
@@ -214,28 +270,28 @@ VMain_out DrawHEVMain(uint vertexID : SV_VertexID)
 
 	VMain_out OUT;
 	OUT.position	= POS_RS[cornerID];
-	OUT.n			= POS_WS[cornerID];
-	//OUT.color		= float4(colors[(halfEdgeID / 4) % 3], halfEdgeID / 3);
+	OUT.n			= mul((View, WT), cross(normalize(pos0 - pos1), normalize(pos0 - pos2)));
+	//OUT.color		= float4(colors[(halfEdgeID / 4) % 9], halfEdgeID / 3);
 	//OUT.color		= float4(0.5f, 0.5f, 0.5f, 1) * saturate((32.0f - d) * 32.0f);
 	//OUT.color		= float4(colors[(ID / 3) % 9], ID / 3); //float4(colors[ID % 3], ID / 3);
 	//OUT.color		= float4(colors[d % 9], id); //float4(colors[ID % 3], ID / 3);
 	//OUT.color		= float4(colors[id % 3], id);
-	//OUT.color		= float4(float3(1, 1, 1), id);
-	OUT.color = float4(1, 1, 1, id);
+	OUT.color		= float4(float3(1, 1, 1), id);
+	//OUT.color = float4(1, 1, 1, id);
 	
-	if (true)
+	if (false)
 	{
 		uint command = commands[id];
 		if (command == 0)
 			OUT.color = float4(1, 1, 1, id);
 		else if ((command & SPLITCOMMANDMASK) != 0)
 			OUT.color = float4(1, 0, 0, id);
-		else if ((command & MERGECOMMITED) != 0)
-			OUT.color = float4(0, 1, 0, id);
-		else
-			OUT.color = float4(1, 0, 1, id);
+		//else if ((command & MERGECOMMITED) != 0)
+		//	OUT.color = float4(0, 1, 0, id);
+		//else
+		//	OUT.color = float4(1, 0, 1, id);
 	}
-	else
+	else if(false)
 	{
 		Neighborset ns = neighbors[id];
 		uint t = 0xffffffff;
@@ -255,6 +311,15 @@ VMain_out DrawHEVMain(uint vertexID : SV_VertexID)
 		if (p != 0xffffffff && p != id)
 			OUT.color.z = 0;
 	}
+	else if(false)
+	{
+		float3x3 POS_VS;
+		POS_VS[0] = mul(View, float4(POS_WS[0] + o, 1)).xyz;
+		POS_VS[1] = mul(View, float4(POS_WS[1] + o, 1)).xyz;
+		POS_VS[2] = mul(View, float4(POS_WS[2] + o, 1)).xyz;
+		
+		OUT.color = float4(1, 1, 1, 1) * TriangleLevelOfDetail_Perspective(POS_VS);
+	}
 	
 	float3 d0;
 	CreateWireframeArgs(POS_RS[0], POS_RS[1], POS_RS[2], d0);
@@ -267,9 +332,10 @@ VMain_out DrawHEVMain(uint vertexID : SV_VertexID)
 
 float4 DrawHEPMain(VMain_out IN) : SV_TARGET
 {
+	const float a = 1.0f;//saturate(dot(IN.n, normalize(float3(1, 1, 1))));
 	const float d = min(IN.d[0], min(IN.d[1], IN.d[2])) / 2.0f;
 	const float I = exp2(-2 * d * d);
-
+	
 	const float4 c = float4(IN.n / 2 + 0.5f, 0);
-	return float4(0, 0, 0, 0) * I + IN.color * (1.0 - I);
+	return float4(0.0f, 0.0f, 0.0f, 0) * I + IN.color * (1.0 - I);
 }
