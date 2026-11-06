@@ -2,8 +2,9 @@
 #include <FrameGraph.hpp>
 #include <RenderSystemInterface.hpp>
 #include <Transforms.hpp>
-#include <bit>
 #include <CameraComponent.hpp>
+#include <TextureUtilities.hpp>
+#include <stb_image.h>
 
 #ifdef _DEBUG
 #define DEBUGSHADERS true
@@ -137,10 +138,43 @@ namespace FlexKit
 
 		auto node = GetSceneNode(gameObject);
 
+		int x = 0, y = 0, c = 0;
+		auto imageData = stbi_load(R"(assets\test.jpg)", &x, &y, &c, 3);
+
+		auto& renderSystem = IRenderSystem::GetInstance();
+		auto texture = renderSystem.CreateGPUResource(GPUResourceDesc::ShaderResource(uint2{ x, y }, DeviceFormat::R8G8B8A8_UNORM_SRGB));
+
+
+		TextureBuffer inputBuffer(uint2{ x, y }, (std::byte*)imageData, (size_t)c);
+		TextureBufferView<RGB> inputView(inputBuffer);
+
+		uint rowPitch = Align(x * 4, 256);
+		TextureBuffer textureUpload({ rowPitch / 3, y }, 4, SystemAllocator);
+		TextureBufferView<Vect<4, uint8_t>> outputView(textureUpload, rowPitch);
+
+		for (int32_t y_itr = 0; y_itr < y; y_itr++)
+		{
+			for (int32_t x_itr = 0; x_itr < x; x_itr++)
+			{
+				uint2 xy{ x_itr, y_itr };
+				RGB rgb = inputView[xy];
+				outputView[xy] = Vect<4, uint8_t>{ (uint8_t)rgb.Red, (uint8_t)rgb.Green, (uint8_t)rgb.Blue, std::byte{ 0 } };
+			}
+		}
+
+	    renderSystem.UploadTexture(texture, renderSystem.GetImmediateCopyQueue(), (std::byte*)textureUpload.Buffer, textureUpload.Size);
+
+		free(imageData);
+
+		DescriptorRange imageView = renderSystem.CreateDescriptorRange().value();
+		renderSystem.CreateTextureView(texture, imageView);
+
 		return PlanetComponentData{
-			.radius = 10,
-			.node	= (node == INVALIDHANDLE) ? GetZeroedNode() : node,
-			.heMesh{ LoadHalfEdgeMesh(path, allocator) }
+			.radius			= 10,
+			.node			= (node == INVALIDHANDLE) ? GetZeroedNode() : node,
+			.heMesh{ LoadHalfEdgeMesh(path, allocator) },
+			.testTexture	= texture,
+			.view			= imageView
 		};
 	}
 
@@ -314,6 +348,7 @@ namespace FlexKit
 
 				ctx.SetGraphicsPipelineState(DRAWHEMESHPSO, allocator);
 				ctx.SetRenderTargets({ renderTarget }, true, depthTarget);
+				ctx.SetGraphicsDescriptorSet(0, planet.view);
 				ctx.SetGraphicsConstantBufferView(0, cbSet);
 				ctx.SetGraphicsShaderResourceView(0, planet.heMesh.bisectorBuffer);
 				ctx.SetGraphicsShaderResourceView(1, planet.heMesh.vertexBuffer);

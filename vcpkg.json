@@ -55,10 +55,6 @@
             "platform": "!android"
         },
         {
-            "name": "physx",
-            "platform": "!android"
-        },
-        {
             "name": "qtbase",
             "platform": "windows",
             "features": [

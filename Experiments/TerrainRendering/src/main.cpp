@@ -60,14 +60,19 @@ namespace
 
             camera.SetCameraNode(cameraNode);
             camera.SetCameraAspectRatio(GetRenderWindow().GetAspectRatio());
-            cameraNodeView.TranslateWorld({ offset, offset + 101.09, 4 });
+            if (useGeoSphere)
+                cameraNodeView.TranslateWorld({ offset, offset + 501.09, 4 });
+                //cameraNodeView.TranslateWorld({ offset, offset, 4 });
+            else 
+                cameraNodeView.TranslateWorld({ offset, offset + 4, 4 });
+
             cameraNodeView.Pitch(-pi / 6.0);
             activeCamera    = camera;
 
 
             const char* testMesh = nullptr;
             if (useGeoSphere)
-                testMesh = R"(assets\geosphere.obj)";
+                testMesh = R"(assets\suzanne.obj)";
             else 
                 testMesh = R"(assets\testQuad.obj)";
 
@@ -76,7 +81,7 @@ namespace
 
             auto& planetData = planetView.GetData();
             if (useGeoSphere)
-                planetNodeView.TranslateWorld({ offset, offset, 0 });
+                planetNodeView.TranslateWorld({ offset, offset - 2, 0 });
             else
                 planetNodeView.TranslateWorld({ offset, offset, -2 });
 
@@ -111,8 +116,8 @@ namespace
             a = Clock.now();
             if (useGeoSphere)
             {
-                SetPositionW(GetSceneNode(*planetObj), double3{ 0, 0, 4.0 + -150 * (1 + cos(runningTime)) / 2.0f});
-                //Yaw(*planetObj, dt / 2.0f);
+                SetPositionW(GetSceneNode(*planetObj), double3{ 0, 0, 4.0 + -750 * (1 + cos(runningTime)) / 2.0f});
+                Yaw(*planetObj, dt / 2.0f);
             }
                 //Yaw(*planetObj, 1.0 / 60.0);
 
@@ -205,7 +210,7 @@ namespace
                 .RenderTarget   = GetRenderWindow().GetBackBuffer(),
                 .DepthTarget    = depthBuffer,
             };
-
+            
             auto res = worldRender.DrawScene(dispatcher, frameGraph, sceneDesc, targets, GetAllocatorMT(), GetTempAllocatorMT());
 
             frameGraph.AddMemoryPool(worldRender.UAVPool);

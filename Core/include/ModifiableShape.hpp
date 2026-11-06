@@ -3,6 +3,7 @@
 #include "Intersection.hpp"
 #include "MathUtilities.hpp"
 #include <stdint.h>
+#include <winsock2.h>
 
 
 namespace FlexKit
@@ -62,15 +63,11 @@ struct ModifiableShape
 {
     struct wVertex
     {
-        FlexKit::float3 point;
-        FlexKit::float2 uv;
-        FlexKit::float3 color;
+        float3 point;
 
         void Serialize(auto& ar)
         {
             ar& point;
-            ar& uv;
-            ar& color;
         }
     };
 
@@ -81,6 +78,18 @@ struct ModifiableShape
         uint32_t next;
         uint32_t prev;
         uint32_t face;
+    };
+
+    struct wEdgeField
+    {
+        uint32_t            type;
+        std::vector<char>   data;
+
+        void Serialize(auto& ar)
+        {
+            ar& type;
+            ar& data;
+        }
     };
 
     struct SubFace
@@ -96,7 +105,7 @@ struct ModifiableShape
         uint32_t                edgeStart;
         std::vector<uint32_t>   polys;
 
-
+        
         struct _EdgeView
         {
             ModifiableShape*    shape;
@@ -718,6 +727,7 @@ struct ModifiableShape
     std::vector<wVertex>    wVertices;
     std::vector<wEdgeList>  wVerticeEdges;
     std::vector<wEdge>      wEdges;
+    std::vector<wEdgeField> wEdgeFields;
     std::vector<wFace>      wFaces;
 
     std::vector<Triangle>   tris; // Generated from the wing mesh representation
@@ -736,6 +746,72 @@ struct ModifiableShape
     uint32_t _AddEdge   ();
     uint32_t _AddVertex ();
 
+    void AddEdgeField(const uint32_t fieldID)
+    {
+        using std::ranges::find_if;
+        if (auto res = find_if(
+            wEdgeFields,
+            [&](const wEdgeField& field) { return field.type == fieldID; }); res == wEdgeFields.end())
+        {
+            wEdgeFields.emplace_back(
+                wEdgeField{
+                    .type = fieldID
+                });
+        }
+    }
+
+    template<typename TY>
+    void SetEdgeFieldData(const uint32_t fieldID, const uint32_t edgeID, const TY& data)
+    {
+        using std::ranges::find_if;
+        if (auto res = find_if(
+                        wEdgeFields,
+                        [&](const wEdgeField& field) { return field.type == fieldID; }); res != wEdgeFields.end())
+        {
+            auto& buffer = res->data;
+
+            if (buffer.size() / sizeof(TY) <= edgeID)
+                buffer.resize(sizeof(TY) * (1 << (size_t)ceil(std::log2(edgeID + 1))));
+
+            memcpy(buffer.data() + edgeID * sizeof(TY), (void*)&data, sizeof(TY));
+        }
+        else
+            FK_LOG_ERROR("Modifiable Shape: Failed to find field: %u", fieldID);
+    }
+
+    template<typename TY>
+    TY* GetEdgeFieldData(const uint32_t fieldID, const uint32_t edgeID)
+    {
+        using std::ranges::find_if;
+        if (auto res = find_if(
+            wEdgeFields,
+            [&](const wEdgeField& field) { return field.type == fieldID; }); res != wEdgeFields.end())
+        {
+            auto& buffer = res->data;
+            return reinterpret_cast<TY*>(buffer.data() + sizeof(TY) * edgeID);
+        }
+        else
+            FK_LOG_ERROR("Modifiable Shape: Failed to find field: %u", fieldID);
+
+        return nullptr;
+    }
+
+    template<typename TY>
+    TY* GetEdgeField(const uint32_t fieldID)
+    {
+        using std::ranges::find_if;
+        if (auto res = find_if(
+            wEdgeFields,
+            [&](const wEdgeField& field) { return field.type == fieldID; }); res != wEdgeFields.end())
+        {
+            return reinterpret_cast<TY*>(res->data.data());
+        }
+        else
+        {
+            FK_LOG_ERROR("Modifiable Shape: Failed to find field: %u", fieldID);
+            return nullptr;
+        }
+    }
 
     struct _SplitEdgeRes
     {
@@ -748,16 +824,16 @@ struct ModifiableShape
 
     uint32_t                GetVertexValence(const uint32_t vertexIdx) const;
 
-    float3                  GetEdgeMidPoint     (uint32_t edgeId) const;
-    EdgeSegment             GetEdgeSegment      (uint32_t edgeId) const;
-    uint32_t                GetEdgeTwin         (uint32_t edgeId) const;
-    uint32_t                GetEdgeOwningFace   (uint32_t edgeId) const;
-    uint32_t                GetEdgeLeftNeighbor (uint32_t edgeId) const;
-    uint32_t                GetEdgeRightNeighbor(uint32_t edgeId) const;
+    float3                  GetEdgeMidPoint         (uint32_t edgeId) const;
+    EdgeSegment             GetEdgeSegment          (uint32_t edgeId) const;
+    uint32_t                GetEdgeTwin             (uint32_t edgeId) const;
+    uint32_t                GetEdgeOwningFace       (uint32_t edgeId) const;
+    uint32_t                GetEdgeLeftNeighbor     (uint32_t edgeId) const;
+    uint32_t                GetEdgeRightNeighbor    (uint32_t edgeId) const;
 
-    std::vector<Triangle>   GetFaceGeometry (uint32_t faceIdx) const;
-    std::vector<uint32_t>   GetFaceIndices  (uint32_t faceIdx) const;
-    float3                  GetFaceNormal   (uint32_t faceIdx) const;
+    std::vector<Triangle>   GetFaceGeometry         (uint32_t faceIdx) const;
+    std::vector<uint32_t>   GetFaceIndices          (uint32_t faceIdx) const;
+    float3                  GetFaceNormal           (uint32_t faceIdx) const;
 
     SubFace                 GetSubFace                  (uint32_t faceIdx, uint32_t faceSubIdx) const;
     uint32_t                GetVertexFromFaceLocalIdx   (uint32_t faceIdx, uint32_t faceSubIdx, uint32_t vertexIdx) const;
@@ -810,6 +886,7 @@ struct ModifiableShape
         ar& wVertices;
         ar& wVerticeEdges;
         ar& wEdges;
+        ar& wEdgeFields;
         ar& wFaces;
 
         ar& freeEdges;
@@ -821,19 +898,19 @@ struct ModifiableShape
 };
 
 
-    using FaceIterator      = ModifiableShape::FaceIterator;
-    using ConstFaceIterator = ModifiableShape::ConstFaceIterator;
+using FaceIterator      = ModifiableShape::FaceIterator;
+using ConstFaceIterator = ModifiableShape::ConstFaceIterator;
 
-    uint32_t GetEdgeFace(uint32_t edgeSelection, const ModifiableShape& shape) noexcept;
+uint32_t GetEdgeFace(uint32_t edgeSelection, const ModifiableShape& shape) noexcept;
 
-    uint32_t RotateEdgeSelectorCCW(uint32_t edgeSelection, const ModifiableShape& shape);
-    uint32_t RotateEdgeSelectorCW(uint32_t edgeSelection, const ModifiableShape& shape);
-    uint32_t NextEdge(uint32_t edgeSelection, const ModifiableShape& shape);
-    uint32_t PrevEdge(uint32_t edgeSelection, const ModifiableShape& shape);
-    uint32_t Twin(uint32_t edgeSelection, const ModifiableShape& shape);
+uint32_t RotateEdgeSelectorCCW(uint32_t edgeSelection, const ModifiableShape& shape);
+uint32_t RotateEdgeSelectorCW(uint32_t edgeSelection, const ModifiableShape& shape);
+uint32_t NextEdge(uint32_t edgeSelection, const ModifiableShape& shape);
+uint32_t PrevEdge(uint32_t edgeSelection, const ModifiableShape& shape);
+uint32_t Twin(uint32_t edgeSelection, const ModifiableShape& shape);
 
-    bool IsRegularVertex    (uint32_t vertexSelection, const ModifiableShape& shape);
-    bool IsRegularQuad      (uint32_t vertexSelection, const ModifiableShape& shape);
+bool IsRegularVertex    (uint32_t vertexSelection, const ModifiableShape& shape);
+bool IsRegularQuad      (uint32_t vertexSelection, const ModifiableShape& shape);
 
 }   /************************************************************************************************/
 

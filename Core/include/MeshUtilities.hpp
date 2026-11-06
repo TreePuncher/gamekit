@@ -122,6 +122,7 @@ namespace FlexKit
 			JointWeight,
 			JointIndex,
 			MorphTarget,
+			Count
 		} type;
 	};
 

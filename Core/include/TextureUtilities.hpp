@@ -138,7 +138,6 @@ namespace FlexKit
 		std::byte Red;
 		std::byte Green;
 		std::byte Blue;
-		std::byte Reserved;
 	};
 
 

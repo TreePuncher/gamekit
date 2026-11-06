@@ -13,6 +13,9 @@ namespace FlexKit
 		NodeHandle		node;
 		uint32_t		debugMode;
 		HalfEdgeMesh    heMesh;
+
+		ResourceHandle	testTexture;
+		DescriptorRange	view;
 	};
 
 	struct PlanetComponentEventHandler
@@ -69,7 +72,7 @@ namespace FlexKit
 
 /**********************************************************************
 
-Copyright (c) 2016-2024 Robert May
+Copyright (c) 2016-2026 Robert May
 
 Permission is hereby granted, free of charge, to any person obtaining a
 copy of this software and associated documentation files (the "Software"),

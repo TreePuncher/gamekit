@@ -380,12 +380,12 @@ void ClassifyMain(const uint3 XYZ : SV_DispatchThreadID)
 				POS_WS[1],
                 POS_WS[2]));
 
-	posM[0] = mul(View, float4(normalize(posM[0]) * 100.0f + o, 1));
-	posM[1] = mul(View, float4(normalize(posM[1]) * 100.0f + o, 1));
-	posM[2] = mul(View, float4(normalize(posM[2]) * 100.0f + o, 1));
+	posM[0] = mul(View, float4((posM[0]) * 500.0f + o, 1));
+	posM[1] = mul(View, float4((posM[1]) * 500.0f + o, 1));
+	posM[2] = mul(View, float4((posM[2]) * 500.0f + o, 1));
 	const float detailLevel = TriangleLevelOfDetail_Perspective(posM);
 
-	if ((debug == 0 && d < (63 - depth0) && detailLevel > 1.0)||
+	if ((debug == 0 && d < (63 - depth0) && detailLevel > 1.0) ||
 	    (debug == 0x01 && (d < (63 - depth0)))
 	)
 	{ // check for split-ability
@@ -498,7 +498,7 @@ void ClassifyMain(const uint3 XYZ : SV_DispatchThreadID)
 							MergeList[4 * index + 1] = bs0 < bs1 ? n1 : n0;
 							MergeList[4 * index + 2] = bs2 < bs3 ? n3 : n2;
 							MergeList[4 * index + 3] = bs2 < bs3 ? n2 : n3;
-							InterlockedOr(commands[bs0 < bs1 ? n0 : n1], MERGEQUAD);
+							InterlockedOr(commands[bs0 < bs1 ? n0 : n1], MERGEQUAD | MERGE);
 							InterlockedOr(commands[bs0 < bs1 ? n1 : n0], MERGE);
 							InterlockedOr(commands[n2], MERGE);
 							InterlockedOr(commands[n3], MERGE);
@@ -719,6 +719,12 @@ void MergeMain(const uint3 XYZ : SV_DispatchThreadID)
 			commands[n0] = MERGEEDGE | MERGECOMMITED;
 			commands[n1] = MERGECOMMITED;
 		}
+		else
+		{
+			commands[n0] = 0;
+			commands[n1] = 0;
+		}
+		return;
 	}
 	else if ((command0 & (MERGEQUAD | SPLITCOMMANDMASK)) == MERGEQUAD)
 	{
@@ -772,8 +778,17 @@ void MergeMain(const uint3 XYZ : SV_DispatchThreadID)
 			commands[n1] = MERGECOMMITED;
 			commands[n2] = MERGECOMMITED;
 			commands[n3] = MERGECOMMITED;
+			return;
+		}
+		else
+		{
+			commands[n0] = 0;
+			commands[n1] = 0;
+			commands[n2] = 0;
+			commands[n3] = 0;
 		}
 	}
+	commands[n0] = 0;
 }
 
 
