@@ -139,18 +139,20 @@ namespace FlexKit
 		auto node = GetSceneNode(gameObject);
 
 		int x = 0, y = 0, c = 0;
-		auto imageData = stbi_load(R"(assets\test.jpg)", &x, &y, &c, 3);
+		auto imageData = stbi_load(R"(assets\test.png)", &x, &y, &c, 3);
 
 		auto& renderSystem = IRenderSystem::GetInstance();
 		auto texture = renderSystem.CreateGPUResource(GPUResourceDesc::ShaderResource(uint2{ x, y }, DeviceFormat::R8G8B8A8_UNORM_SRGB));
 
 
-		TextureBuffer inputBuffer(uint2{ x, y }, (std::byte*)imageData, (size_t)c);
+		TextureBuffer inputBuffer(uint2{ x, y }, (std::byte*)imageData, (size_t)1);
 		TextureBufferView<RGB> inputView(inputBuffer);
 
-		uint rowPitch = Align(x * 4, 256);
-		TextureBuffer textureUpload({ rowPitch / 3, y }, 4, SystemAllocator);
-		TextureBufferView<Vect<4, uint8_t>> outputView(textureUpload, rowPitch);
+		const uint rowPitch = Align(x * 4, 256);
+		TextureBuffer textureUpload({ rowPitch, y }, 4, SystemAllocator);
+		TextureBufferView<RGBA> outputView(textureUpload, rowPitch);
+
+		static_assert(sizeof(uint4_8) == 4);
 
 		for (int32_t y_itr = 0; y_itr < y; y_itr++)
 		{
@@ -158,7 +160,12 @@ namespace FlexKit
 			{
 				uint2 xy{ x_itr, y_itr };
 				RGB rgb = inputView[xy];
-				outputView[xy] = Vect<4, uint8_t>{ (uint8_t)rgb.Red, (uint8_t)rgb.Green, (uint8_t)rgb.Blue, std::byte{ 0 } };
+				outputView[uint2{ x_itr, y_itr }] = 
+					RGBA{	.Red	= rgb.Red,
+							.Green	= rgb.Green,
+							.Blue	= rgb.Blue,
+							.Alpha	= (std::byte)0
+					};
 			}
 		}
 

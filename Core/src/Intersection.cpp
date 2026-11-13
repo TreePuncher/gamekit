@@ -304,7 +304,7 @@ namespace FlexKit
 	/************************************************************************************************/
 
 
-	bool Intersects(const Frustum& F, const BoundingSphere BS)
+	bool Intersects(const Frustum& F, const BoundingSphere& BS)
 	{
 		bool Bottom = false;
 		bool Near	= false;
@@ -320,22 +320,21 @@ namespace FlexKit
 			const auto N = F.Planes[EPlane_FAR].n;
 
 			const float NdP	= N.dot(P);
-			Far			    = NdP - r < 0.0;
+			Far			    = NdP < r;
 		}
 		{
 			const auto P = V - F.Planes[EPlane_NEAR].o;
 			const auto N = F.Planes[EPlane_NEAR].n;
 
 			const float NdP	= N.dot(P);
-			Near		    = NdP - r < 0.0;
+			Near		    = NdP < r;
 		}
 		{
 			const auto P = V - F.Planes[EPlane_TOP].o;
 			const auto N = F.Planes[EPlane_TOP].n;
 
 			const float NdP	= N.dot(P);
-			Top			    = NdP - r < 0.0;
-			int x = 0;
+			Top			    = NdP < r;
 		}
 		{
 			const auto P = V - F.Planes[EPlane_BOTTOM].o;
@@ -343,21 +342,21 @@ namespace FlexKit
 
 			const auto temp = N.magnitude();
 			const float NdP	= N.dot(P);
-			Bottom			= NdP - r < 0.0;
+			Bottom			= NdP < r;
 		}
 		{
 			auto P = V - F.Planes[EPlane_LEFT].o;
 			auto N = F.Planes[EPlane_LEFT].n;
 
 			const float NdP	= N.dot(P);
-			Left		    = NdP - r < 0.0;
+			Left		    = NdP < r;
 		}
 		{
 			const auto P = V - F.Planes[EPlane_RIGHT].o;
 			const auto N = F.Planes[EPlane_RIGHT].n;
 
 			const float NdP	= N.dot(P);
-			Right		    = NdP - r < 0.0;
+			Right		    = NdP < r;
 		}
 
 		return (Bottom & Near & Far & Left & Right & Top);
@@ -407,13 +406,20 @@ namespace FlexKit
 		float3		Position, 
 		Quaternion	Q) noexcept
 	{
+
+#if 1
+		float tanFOV = std::tan(0.5f * FOV);
+
+		float height	= tanFOV;
+		float width		= height * AspectRatio;
+
 		float3 FTL(0);
 		float3 FTR(0);
 		float3 FBL(0);
 		float3 FBR(0);
 
 		FTL.z = -Far;
-		FTL.y = tan(FOV / 2) * Far;
+		FTL.y = height * Far;
 		FTL.x = -FTL.y * AspectRatio;
 
 		FTR = { -FTL.x,  FTL.y, FTL.z };
@@ -426,12 +432,39 @@ namespace FlexKit
 		float3 NBR(0);
 
 		NTL.z = -Near;
-		NTL.y = tan(FOV / 2) * Near;
-		NTL.x = -NTL.y * AspectRatio;
+		NTL.y = tanFOV * Near;
+		NTL.x = -tanFOV * Near * AspectRatio;
 
 		NTR = { -NTL.x,  NTL.y, NTL.z };
 		NBL = {  NTL.x, -NTL.y, NTL.z };
 		NBR = {  NTR.x, -NTR.y, NTR.z };
+
+#if 1
+		auto proj = PerspectiveRH(FOV, Near, Far, AspectRatio);
+		auto res0 = proj * float4{ FTL, 1 };
+		res0 = res0 / res0.w;
+
+		auto res1 = proj * float4{ FTR, 1 };
+		res1 = res1 / res1.w;
+
+		auto res2 = proj * float4{ FBL, 1 };
+		res2 = res2 / res2.w;
+
+		auto res3 = proj * float4{ FBR, 1 };
+		res3 = res3 / res3.w;
+
+		auto res4 = proj * float4{ NTL, 1 };
+		res4 = res4 / res4.w;
+
+		auto res5 = proj * float4{ NTR, 1 };
+		res5 = res5 / res5.w;
+
+		auto res6 = proj * float4{ NBL, 1 };
+		res6 = res6 / res6.w;
+
+		auto res7 = proj * float4{ NBR, 1 };
+		res7 = res7 / res7.w;
+#endif
 
 		FTL = Position + Q * FTL;
 		FTR = Position + Q * FTR;
@@ -444,16 +477,15 @@ namespace FlexKit
 		NBR = Position + Q * NBR;
 
 		Frustum Out;
-
 		{
 			float3 N1 = DirectionVector(FTL, FTR);
 			float3 N2 = DirectionVector(FTL, FBL);
 
-			Out.Planes[EPlane_FAR].o = (FBL + FTR) / 2;
+			Out.Planes[EPlane_FAR].o = (FBL / 2.0f + FTR / 2.0f);
 			Out.Planes[EPlane_FAR].n = N1.cross(N2).normal();
 		}
 		{
-			Out.Planes[EPlane_NEAR].o = (NBL + NTR) / 2;
+			Out.Planes[EPlane_NEAR].o = (NBL / 2.0f + NTR / 2.0f);
 			Out.Planes[EPlane_NEAR].n = -Out.Planes[EPlane_FAR].n;
 		}
 		{
@@ -471,10 +503,10 @@ namespace FlexKit
 			Out.Planes[EPlane_BOTTOM].n = N1.cross(N2).normal();
 		}
 		{
-			float3 N1 = DirectionVector(FTL, FBL);
-			float3 N2 = DirectionVector(FTL, NTL);
+			float3 N1 = DirectionVector(FTL, NBL);
+			float3 N2 = DirectionVector(FBL, NTL);
 
-			Out.Planes[EPlane_LEFT].o = NBL;
+			Out.Planes[EPlane_LEFT].o = NTL;
 			Out.Planes[EPlane_LEFT].n = N1.cross(N2).normal();
 		}
 		{
@@ -486,6 +518,17 @@ namespace FlexKit
 		}
 
 		return Out;
+#endif
+
+		Frustum f = GetFrustumVS(AspectRatio, FOV, Near, Far);
+
+		for (Plane& p : f.Planes)
+		{
+		    p.n = Q * p.n;
+			p.o += Position;
+		}
+
+		return f;
 	}
 
 
@@ -503,12 +546,14 @@ namespace FlexKit
 		float3 FBL(0);
 		float3 FBR(0);
 
+		const float tanfov = tan(FOV / 2.0);
+
 		FTL.z = -Far;
-		FTL.y = tan(FOV / 2) * Far;
-		FTL.x = -FTL.y * AspectRatio;
+		FTL.y = tanfov * Far;
+		FTL.x = -tanfov * AspectRatio * Far;
 
 		FTR = { -FTL.x,  FTL.y, FTL.z };
-		FBL = { FTL.x, -FTL.y, FTL.z };
+		FBL = { FTL.x,  -FTL.y, FTL.z };
 		FBR = { -FTL.x, -FTL.y, FTL.z };
 
 		float3 NTL(0);
@@ -517,55 +562,28 @@ namespace FlexKit
 		float3 NBR(0);
 
 		NTL.z = -Near;
-		NTL.y = tan(FOV / 2) * Near;
-		NTL.x = -NTL.y * AspectRatio;
+		NTL.y = tanfov * Near;
+		NTL.x = -tanfov * AspectRatio * Near;
 
-		NTR = { -NTL.x,  NTL.y, NTL.z };
-		NBL = {  NTL.x, -NTL.y, NTL.z };
-		NBR = {  NTR.x, -NTR.y, NTR.z };
+		NTR = { -tanfov * AspectRatio * Near,  NTL.y, NTL.z };
+		NBL = { tanfov * AspectRatio * Near, -NTL.y, NTL.z };
+		NBR = { tanfov * AspectRatio * Near, -NTR.y, NTR.z };
 
-		Frustum Out;
-		{
-			float3 N1 = DirectionVector(FTL, FTR);
-			float3 N2 = DirectionVector(FTL, FBL);
+		Frustum f;
+		f.Planes[EPlane_FAR].o = (FBL / 2.0f + FTR / 2.0f);
+		f.Planes[EPlane_FAR].n = DirectionVector(FTL, FTR).cross(DirectionVector(FTL, FBL)).normal();
+		f.Planes[EPlane_NEAR].o = (NBL / 2.0f + NTR / 2.0f);
+		f.Planes[EPlane_NEAR].n = -f.Planes[EPlane_FAR].n;
+		f.Planes[EPlane_TOP].o = NTR;
+		f.Planes[EPlane_TOP].n = DirectionVector(FTL, NTL).cross(DirectionVector(FTL, FTR)).normal();
+		f.Planes[EPlane_BOTTOM].o = NBL;
+		f.Planes[EPlane_BOTTOM].n = DirectionVector(FBL, FBR).cross(DirectionVector(FBL, NBL)).normal();
+		f.Planes[EPlane_LEFT].o = FBL / 2.0f + NTL / 2.0f;
+		f.Planes[EPlane_LEFT].n = DirectionVector(FBL, FTL).cross(DirectionVector(NTL, FTL)).normal();
+		f.Planes[EPlane_RIGHT].o = FBR / 2.0f + NTR / 2.0f;
+		f.Planes[EPlane_RIGHT].n = DirectionVector(FBR, FTR).cross(DirectionVector(FTR, NTR)).normal();
 
-			Out.Planes[EPlane_FAR].o = FBL / 2.0f + FTR / 2.0f;
-			Out.Planes[EPlane_FAR].n = N1.cross(N2).normal();
-		}
-		{
-			Out.Planes[EPlane_NEAR].o = NBL / 2 + NTR / 2;
-			Out.Planes[EPlane_NEAR].n = -Out.Planes[EPlane_FAR].n;
-		}
-		{
-			float3 N1 = DirectionVector(FTL, FTR);
-			float3 N2 = DirectionVector(FTL, NTL);
-
-			Out.Planes[EPlane_TOP].o = FTL / 2.0f + NTR / 2.0f;
-			Out.Planes[EPlane_TOP].n = -N1.cross(N2).normal();
-		}
-		{
-			float3 N1 = DirectionVector(FBL, FBR);
-			float3 N2 = DirectionVector(FBL, NBL);
-
-			Out.Planes[EPlane_BOTTOM].o = FBL / 2.0f + NBR / 2.0f;
-			Out.Planes[EPlane_BOTTOM].n = N1.cross(N2).normal();
-		}
-		{
-			float3 N1 = DirectionVector(FTL, FBL);
-			float3 N2 = DirectionVector(FTL, NTL);
-
-			Out.Planes[EPlane_LEFT].o = FBL / 2.0f + NTL / 2.0f;
-			Out.Planes[EPlane_LEFT].n = N1.cross(N2).normal();
-		}
-		{
-			float3 N1 = DirectionVector(FBR, FTR);
-			float3 N2 = DirectionVector(FTR, NTR);
-
-			Out.Planes[EPlane_RIGHT].o = FBR / 2.0f + NTR / 2.0f;
-			Out.Planes[EPlane_RIGHT].n = N1.cross(N2).normal();
-		}
-
-		return Out;
+		return f;
 	}
 
 

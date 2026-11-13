@@ -357,8 +357,8 @@ namespace FlexKit
 		float fRange	= maxZ / (minZ - maxZ);
 
 
-		float sinFOV = std::sin(0.5f * FOV);
-		float cosFOV = std::cos(0.5f * FOV);
+		float sinFOV	= std::sin(0.5f * FOV);
+		float cosFOV	= std::cos(0.5f * FOV);
 
 		float height	= cosFOV / sinFOV;
 		float width		= height / aspectRatio;

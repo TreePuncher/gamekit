@@ -35,8 +35,20 @@ namespace FlexKit
 		static struct MouseInputState&		GetMouseState();
 		static		  double				GetRunningTime();
 		static		  uint32_t				GetFPS();
+		static		  MaterialHandle		DefaultMaterial();
 		static		  void					SetVSync(bool);
 
+
+		static		  void					AddComponent(struct ComponentBase&);
+
+		template<typename TY, typename ... TY_ARGS>
+		static		  TY&					CreateComponent(TY_ARGS&& ... args)
+		{
+			auto& component = GetAllocator().allocate<TY>(std::forward<TY_ARGS>(args)...);
+			AddComponent(component);
+
+			return component;
+		}
 
 		static void						ToggleMouse(bool);
 

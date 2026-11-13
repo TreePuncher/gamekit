@@ -26,15 +26,6 @@ namespace FlexKit
 	/************************************************************************************************/
 
 
-	void WT_Entry::SetToIdentity()
-	{
-		m4x4 = double4x4::Identity();
-	}
-
-
-	/************************************************************************************************/
-
-
 	SceneNodes::~SceneNodes()
 	{
 		Release();
@@ -53,7 +44,7 @@ namespace FlexKit
 	{
 		const auto idx0 = Nodes.emplace_back();
 		const auto idx1 = LT.emplace_back();
-		const auto idx2 = WT.emplace_back(WT_Entry{ double4x4::Identity() });
+		const auto idx2 = WT.emplace_back(double4x4::Identity());
 		const auto idx3 = Flags.emplace_back();
 
 		FK_ASSERT((idx0 == idx1) && (idx2 == idx3) && (idx1 == idx2));
@@ -106,7 +97,7 @@ namespace FlexKit
 
 	size_t CalculateNodeBufferSize(size_t BufferSize)
 	{
-		size_t PerNodeFootPrint = sizeof(LT_Entry) + sizeof(WT_Entry) + sizeof(Node) + sizeof(uint16_t);
+		size_t PerNodeFootPrint = sizeof(LT_Entry) + sizeof(double4x4) + sizeof(Node) + sizeof(uint16_t);
 		return (BufferSize - sizeof(SceneNodes)) / PerNodeFootPrint;
 	}
 
@@ -172,7 +163,7 @@ namespace FlexKit
 	void SwapNodeEntryies(size_t LHS, size_t RHS)
 	{
 		LT_Entry	Local_Temp = SceneNodeTable.LT[LHS];
-		WT_Entry	World_Temp = SceneNodeTable.WT[LHS];
+		double4x4	World_Temp = SceneNodeTable.WT[LHS];
 		Node		Node_Temp  = SceneNodeTable.Nodes[LHS];
 		char		Flags_Temp = SceneNodeTable.Flags[LHS];
 
@@ -325,13 +316,28 @@ namespace FlexKit
 
 	void SetParentNode(NodeHandle parent, NodeHandle node)
 	{
-		auto ParentIndex	= _SNHandleToIndex(parent);
-		auto ChildIndex		= _SNHandleToIndex(node);
+		auto parentIndex	= _SNHandleToIndex(parent);
+		auto childIndex		= _SNHandleToIndex(node);
 
-		if (ChildIndex < ParentIndex)
+		if (childIndex < parentIndex)
 			SwapNodes(parent, node);
 
-		SceneNodeTable.Nodes[SceneNodeTable.Indexes[node]].parent = parent;
+		Node& parentTopology	= SceneNodeTable.Nodes[parentIndex];
+		Node& nodeTopology		= SceneNodeTable.Nodes[childIndex];
+		
+		if (parentTopology.childrenFirst == InvalidHandle)
+		{
+			parentTopology.childrenFirst	= node;
+			parentTopology.childrenLast		= node;
+		}
+		else
+		{
+			Node& lastNode = SceneNodeTable.Nodes[SceneNodeTable.Indexes[parentTopology.childrenLast]];
+			lastNode.next = node;
+			parentTopology.childrenLast = node;
+		}
+
+		nodeTopology.parent = parent;
 
 		SetFlag(node, SceneNodes::DIRTY);
 	}
@@ -373,10 +379,10 @@ namespace FlexKit
 
 		auto tmp = Inverse(parentWT) * wt;
 
-	    double3 lPosition = double3(
+		double3 lPosition = double3{
 					tmp[0, 3],
 					tmp[1, 3],
-					tmp[2, 3]);
+					tmp[2, 3] };
 
 		// Set New Local Position
 		LT_Entry Local = GetLocal(node);
@@ -439,7 +445,7 @@ namespace FlexKit
 		else if (!GetFlag(node, SceneNodes::DIRTY))
 		{
 			auto index	= _SNHandleToIndex(node);
-			auto WT		= SceneNodeTable.WT[index].m4x4;
+			auto WT		= SceneNodeTable.WT[index];
 			return WT;
 		}
 		else
@@ -506,7 +512,7 @@ namespace FlexKit
 
 	void SetWT(NodeHandle node, const double4x4& in)
 	{
-		SceneNodeTable.WT[_SNHandleToIndex(node)].m4x4 = in;
+		SceneNodeTable.WT[_SNHandleToIndex(node)] = in;
 		SetFlag(node, SceneNodes::DIRTY);
 	}
 
@@ -595,7 +601,7 @@ namespace FlexKit
 
 	bool UpdateTransforms()
 	{
-		SceneNodeTable.WT[0].SetToIdentity();// Making sure root is Identity
+		SceneNodeTable.WT[0] = double4x4::Identity();// Making sure root is Identity
 
 		SceneNodeTable.Flags[0] = SceneNodes::CLEAR;
 
@@ -609,7 +615,6 @@ namespace FlexKit
 
 			if((flag & SceneNodes::DIRTY) && !(SceneNodes::UPDATED) || (parentFlag & SceneNodes::UPDATED) | flag )
 			{
-				double4x4 LT = double4x4::Identity();
 				LT_Entry TRS = GetLocal(SceneNodeTable.Nodes[itr].handle);
 
 				const auto newFlag          = scaleFlag | SceneNodes::UPDATED;
@@ -618,17 +623,18 @@ namespace FlexKit
 				bool sf = (SceneNodeTable.Flags[itr] & SceneNodes::StateFlags::SCALE) != 0;
 				
 				double3 pos_l = TRS.T.xyz();
-				double4x4 t = TranslationMatrix(pos_l);
 
-			    LT =	t *
-			            Quaternion2Matrix(TRS.R) *
-					    ScaleMatrix(sf ? TRS.S : float3{ 1.0f, 1.0f, 1.0f });
+				const double4x4 R = (double4x4)Quaternion2Matrix(TRS.R);
+				const double4x4 T = TranslationMatrix(pos_l);
+				const double4x4 LT = T * R * ScaleMatrix(sf ? TRS.S : float3{ 1.0f, 1.0f, 1.0f }); 
+
 
 				auto ParentIndex = _SNHandleToIndex(SceneNodeTable.Nodes[itr].parent);
-				auto PT = SceneNodeTable.WT[ParentIndex].m4x4;
+
+				auto PT = SceneNodeTable.WT[ParentIndex];
 				auto WT = PT * LT;
 
-				SceneNodeTable.WT[itr].m4x4	= WT;
+				SceneNodeTable.WT[itr]	= WT;
 			}
 			else
 				SceneNodeTable.Flags[itr] = scaleFlag;
@@ -636,7 +642,7 @@ namespace FlexKit
 			Unused_Nodes += (SceneNodeTable.Flags[itr] & SceneNodes::FREE);
 		}
 
-		SceneNodeTable.WT[0].SetToIdentity();// Making sure root is Identity 
+		SceneNodeTable.WT[0] = double4x4::Identity(); // Making sure root is Identity 
 		return ((float(Unused_Nodes) / float(SceneNodeTable.size())) > 0.25f);
 	}
 
@@ -1049,12 +1055,7 @@ namespace FlexKit
 
 	void Yaw(NodeHandle Node, float r)
 	{
-		Quaternion q;
-		q[0] = 0;
-		q[1] = std::sin(r / 2);
-		q[2] = 0;
-		q[3] = std::cos(r / 2);
-
+		Quaternion q{ 0, RadToDegree(r), 0 };
 		LT_Entry Local(GetLocal(Node));
 
 		Local.R = q * Local.R;
@@ -1069,15 +1070,11 @@ namespace FlexKit
 
 	void Pitch(NodeHandle node, float r)
 	{
-		Quaternion q;
-		q[0] = std::sin(r / 2);;
-		q[1] = 0;
-		q[2] = 0;
-		q[3] = std::cos(r / 2);
-
+		Quaternion q{ RadToDegree(r), 0, 0 };
 		LT_Entry Local(GetLocal(node));
 
 		Local.R = q * Local.R;
+		Local.R = Local.R.normal();
 
 		SetLocal(node, &Local);
 	}
@@ -1088,12 +1085,7 @@ namespace FlexKit
 
 	void Roll(NodeHandle node, float r)
 	{
-		Quaternion q;;
-		q[0] = 0;
-		q[1] = 0;
-		q[2] = std::sin(r / 2);
-		q[3] = std::cos(r / 2);
-
+		Quaternion q{ 0, 0, RadToDegree(r) };
 		LT_Entry Local(GetLocal(node));
 
 		Local.R = q * Local.R;
@@ -1359,12 +1351,12 @@ namespace FlexKit
 		auto PI			= Inverse(parentWT);
 		auto localT		= newMatrix * PI.Transpose();
 
-		FlexKit::LT_Entry local	= FlexKit::GetLocal(node);
-		local.R					= Matrix2Quat((float4x4)localT);
-		local.T					= FlexKit::Vect4ToFloat4(localT[3]).xyz();
+		LT_Entry local	= GetLocal(node);
+		local.R			= Matrix2Quat((float4x4)localT);
+		local.T			= localT[3];
 
-		FlexKit::SetLocal(node, &local);
-		FlexKit::SetFlag(node, SceneNodes::StateFlags::UPDATED);
+		SetLocal(node, &local);
+		SetFlag(node, SceneNodes::StateFlags::UPDATED);
 
 		if(sceneNodeView->triggerEnable)
 			Trigger(go, SetTransformSignalID, (void*)&newMatrix, GetTypeGUID(float4x4));

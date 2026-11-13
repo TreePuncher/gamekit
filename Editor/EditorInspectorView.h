@@ -2,7 +2,6 @@
 
 #include "SelectionContext.h"
 #include <map>
-#include <qtimer.h>
 #include <functional>
 #include <QtWidgets/qwidget.h>
 #include <QObject>
@@ -164,7 +163,7 @@ private:
 	void timerEvent(QTimerEvent*) override;
 	void OnUpdate();
 
-	QTimer*					timer = new QTimer{ this };
+	QTimer*					timer = nullptr; //new QTimer{ this };
 	QMenuBar*				menu;
 
 	SelectionContext&		selectionContext;

@@ -27,8 +27,11 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 
 #include "common.hlsl"
+[[fk::BeginRootSignatureDef(id=rootsig1)]]
+[[fk::RootFlags(ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT)]]
 
-cbuffer LocalConstants : register( b1 )
+
+[[fk::CBV(binding=0)]]
 {
 	float4	 Albedo; // + roughness
 	float4	 Specular;
@@ -53,7 +56,7 @@ struct VOUT
 
 /************************************************************************************************/
 
-
+[[fk::RootSignature(id=rootsig1)]]
 VOUT VMain( VIN In )
 {
 	VOUT Out;
@@ -102,6 +105,7 @@ struct RectPoint_VS
 	float4 Color 	: COLOR;
 };
 
+[[fk::RootSignature(id=rootsig1)]]
 RectPoint_PS DrawRect_VS( RectPoint_VS In )
 {
 	RectPoint_PS Out;
@@ -124,6 +128,7 @@ struct VIN2
 };
 
 
+[[fk::RootSignature(id=rootsig1)]]
 PS_IN V2Main( VIN2 In )
 {
 	float3x3 rot = WT;
@@ -150,6 +155,7 @@ struct VIN10
 };
 
 
+[[fk::RootSignature(id=rootsig1)]]
 RectPoint_PS V10Main(VIN10 In)
 {
 	RectPoint_PS Out;
@@ -164,7 +170,7 @@ RectPoint_PS V10Main(VIN10 In)
 
 /************************************************************************************************/
 
-
+[[fk::RootSignature(id=rootsig1)]]
 DrawFlatTri3D_IN V11Main(VIN10 In)
 {
 	const float3 POS_WT = mul(WT, In.POS);
@@ -182,7 +188,7 @@ DrawFlatTri3D_IN V11Main(VIN10 In)
 
 /************************************************************************************************/
 
-
+[[fk::RootSignature(id=rootsig1)]]
 DrawFlatTri3D_IN V12Main(VIN10 In)
 {
 	const float3 POS_WT = mul(WT, In.POS);
@@ -200,6 +206,7 @@ DrawFlatTri3D_IN V12Main(VIN10 In)
 /************************************************************************************************/
 
 
+[[fk::RootSignature(id=rootsig1)]]
 float4 FullScreeQuad(int ID : SV_VertexID) : SV_Position
 {
 	float4 Out;
@@ -250,7 +257,7 @@ struct VIN3
 
 /************************************************************************************************/
 
-
+[[fk::RootSignature(id=rootsig1)]]
 PS_IN2 V3Main( VIN3 In )
 {
 	float3x3 rot = WT;
@@ -292,7 +299,7 @@ struct VIN4
 StructuredBuffer<Joint> Bones : register(t0);
 
 
-
+[[fk::RootSignature(id=rootsig1)]]
 PS_IN VMainVertexPallet(VIN4 In)
 {
 	PS_IN Out;

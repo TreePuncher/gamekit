@@ -38,9 +38,9 @@ namespace FlexKit
 
 	struct HalfEdgeVertex
 	{
-		float	xyz[3];
-		uint4_8	rgba;
-		float2	UV;
+		float		xyz[3];
+		uint32_t	rgba;
+		float2		UV;
 	};
 
 

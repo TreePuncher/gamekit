@@ -236,9 +236,9 @@ VMain_out DrawHEVMain(uint vertexID : SV_VertexID)
 	const float3 o = SubtractDemote(posLow, posHigh, CameraPOSl, CameraPOSh);
 	
 	float3x3 posVS = float3x3(
-				mul(WT, float4(vertexBuffer[i0].xyz * 500, 1)).xyz,
-				mul(WT, float4(vertexBuffer[i1].xyz * 500, 1)).xyz,
-				mul(WT, float4(vertexBuffer[i2].xyz * 500, 1)).xyz);
+				mul(WT, float4(vertexBuffer[i0].xyz.xyz, 1)).xyz,
+				mul(WT, float4(vertexBuffer[i1].xyz.xyz, 1)).xyz,
+				mul(WT, float4(vertexBuffer[i2].xyz.xyz, 1)).xyz);
 
 	posVS = float3x3(
 				mul(View, float4(posVS[0] + o, 1)).xyz,
@@ -340,6 +340,8 @@ float4 DrawHEPMain(VMain_out IN) : SV_TARGET
 
 
 	const float3 tex = texture0.Sample(defaultSampler, IN.uv);
-	return float4(0.0f, 0.0f, 0.0f, 0) * I + float4(1, 1, 1, 0) * (1.0 - I) * a;
-	//return float4(tex, 0);//
+	//return float4(0.0f, 0.0f, 0.0f, 0) * I + float4(1, 1, 1, 0) * (1.0 - I) * a;
+	return float4(0.0f, 0.0f, 0.0f, 0) * I + float4(tex, 0) * (1.0 - I) * a;
+	//return float4(tex, 0);
+	//return float4(IN.uv, 0, 0);
 }

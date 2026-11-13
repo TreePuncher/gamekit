@@ -67,7 +67,6 @@ namespace FlexKit
 		};
 
 		virtual ComponentID	GetID() { return -1; }
-		virtual ~ComponentBase(){}
 		
 	    ComponentBase() {}
 		// no moving
@@ -114,6 +113,8 @@ namespace FlexKit
 		}
 
 	public:
+		virtual ~ComponentBase() {}
+
 		static ComponentBase& GetComponent(ComponentID ID)
 		{
 			auto res = find(

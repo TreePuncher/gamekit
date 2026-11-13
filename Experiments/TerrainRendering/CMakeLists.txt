@@ -1,4 +1,4 @@
-#OBJLoading
+#Terrain Rendering
 
 project(TerrainRendering)
 

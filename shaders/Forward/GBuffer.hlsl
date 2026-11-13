@@ -274,11 +274,11 @@ Forward_VS_OUT Forward_VS(Vertex In, uint ID : SV_VertexID)
 	precise float3 o = SubtractDemote(posLow, posHigh, CameraPOSl, CameraPOSh);
 
 	const float3 POS_WS = mul(WT, float4(In.POS, 1));
-	const float3 POS_RS = float4(POS_WS + o, 1);
+	const float3 POS_RS = POS_WS + o;
 
 	Forward_VS_OUT Out;
-	Out.depth		= -POS_RS.z / MaxZ;
 	Out.POS			= mul(PV, float4(POS_RS, 1));
+	Out.depth		= Out.POS.z / MaxZ;
 	Out.Normal		= normalize(mul(View, mul(WT, float4(In.Normal, 0.0f))));
 	Out.Tangent		= normalize(mul(View, mul(WT, float4(In.Tangent, 0.0f))));
 	Out.Bitangent	= cross(Out.Tangent, Out.Normal);

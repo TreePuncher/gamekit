@@ -1,6 +1,6 @@
 #include "CameraComponent.hpp"
 #include "EngineCore.hpp"
-
+#include <print>
 
 namespace FlexKit
 {
@@ -75,9 +75,10 @@ namespace FlexKit
 		// TODO(R.M): Optimize this maybe?
 		FustrumPoints Out;
 
+#if 1
 #if 0
 		Out.FTL.z = -Far;
-		Out.FTL.y = tan(FOV) * Far;
+		Out.FTL.y = tan(FOV / 2.0f) * Far;
 		Out.FTL.x = -Out.FTL.y * AspectRatio;
 
 		Out.FTR = { -Out.FTL.x,  Out.FTL.y, Out.FTL.z };
@@ -102,7 +103,58 @@ namespace FlexKit
 		Out.NTR = Position + (Q * Out.NTR);
 		Out.NBL = Position + (Q * Out.NBL);
 		Out.NBR = Position + (Q * Out.NBR);
+#endif
 
+		float tanFOV = std::tan(0.5f * FOV);
+
+		float height = tanFOV;
+		float width = height * AspectRatio;
+
+		float3 FTL(0);
+		float3 FTR(0);
+		float3 FBL(0);
+		float3 FBR(0);
+
+		FTL.z = -Far;
+		FTL.y = height * Far;
+		FTL.x = -FTL.y * AspectRatio;
+
+		FTR = { -FTL.x,  FTL.y, FTL.z };
+		FBL = { FTL.x, -FTL.y, FTL.z };
+		FBR = { -FTL.x, -FTL.y, FTL.z };
+
+		float3 NTL(0);
+		float3 NTR(0);
+		float3 NBL(0);
+		float3 NBR(0);
+
+		NTL.z = -Near;
+		NTL.y = tanFOV * Near;
+		NTL.x = -tanFOV * Near * AspectRatio;
+
+		NTR = { -NTL.x,  NTL.y, NTL.z };
+		NBL = { NTL.x, -NTL.y, NTL.z };
+		NBR = { NTR.x, -NTR.y, NTR.z };
+
+		Out.FTL = FTL;
+		Out.FTR = FTR;
+		Out.FBL = FBL;
+		Out.FBR = FBR;
+
+		Out.NTL = NTL;
+		Out.NTR = NTR;
+		Out.NBL = NBL;
+		Out.NBR = NBR;
+
+		Out.FTL = Position + (Q * Out.FTL);
+		Out.FTR = Position + (Q * Out.FTR);
+		Out.FBL = Position + (Q * Out.FBL);
+		Out.FBR = Position + (Q * Out.FBR);
+
+		Out.NTL = Position + (Q * Out.NTL);
+		Out.NTR = Position + (Q * Out.NTR);
+		Out.NBL = Position + (Q * Out.NBL);
+		Out.NBR = Position + (Q * Out.NBR);
 #else
 		const float4x4 InverseView = IV;
 
@@ -219,22 +271,11 @@ namespace FlexKit
 
 	void Camera::UpdateMatrices()
 	{
-		float4x4	updatedView;
-		double4x4	updatedWT;
-		float4x4 updatedPV;
-		float4x4 updatedIV;
-		float4x4 updatedProj;
-
-		auto t = GetWT(Node);
-		if (Node != InvalidHandle)
-			updatedWT = (double4x4)t;
-		else
-			updatedWT  = double4x4::Identity();
-
-		updatedView	= (float4x4)Inverse(updatedWT);
-		updatedProj	= CreatePerspectiveRH(*this, invert);
-		updatedPV	= updatedProj;
-		updatedIV	= (float4x4)updatedWT;
+		double4x4	updatedWT		= GetWT(Node);
+		double4x4	updatedView		= Inverse(updatedWT);
+		float4x4	updatedProj		= CreatePerspectiveRH(*this, invert);
+		float4x4	updatedPV		= updatedProj;
+		float4x4	updatedIV		= (float4x4)updatedWT;
 
 		previous.WT     = WT;
 		previous.View   = View;
@@ -243,7 +284,7 @@ namespace FlexKit
 		previous.IV     = IV;
 
 		WT		= updatedWT;
-		View	= updatedView;
+		View	= (float4x4)updatedView;
 		PV		= updatedPV;
 		Proj	= updatedProj;
 		IV		= updatedIV;
@@ -258,7 +299,7 @@ namespace FlexKit
 		const double3 xyz				= GetTranslation(WT);
 		const float4x4 scaleRotation	= (float4x4)ExtractScaleRotationMatrix(WT);
 
-		const float4x4 view		= float4x4{ scaleRotation }.Transpose();
+		const float4x4 view		= float4x4{ scaleRotation };
 		const float4x4 proj		= PerspectiveRH(FOV, aspectRatio, minZ, maxZ);
 
 		Camera::ConstantBuffer NewData;
@@ -296,28 +337,26 @@ namespace FlexKit
 
 	Camera::ConstantBuffer Camera::GetConstants() const
 	{
-		const double3 xyz = GetTranslation(WT);
-		const double4x4 scaleRotationd = ExtractScaleRotationMatrix(WT);
-		const float4x4 scaleRotation = (float4x4)scaleRotationd;
-
-		const float4x4 PV	= Proj * scaleRotation;
-		const float4x4 PVI	= Inverse(PV);
+		const double4x4 view	= ExtractScaleRotationMatrix(Inverse(WT));
+		const float4x4	PV		= Proj * view;
+		const float4x4	PVI		= Inverse(PV);
 
 		Camera::ConstantBuffer constants;
 		constants.Proj		= Proj;
-		constants.View		= scaleRotation;
-		constants.ViewI		= Inverse(scaleRotation);
+		constants.View		= (float4x4)view;
+		constants.ViewI		= (float4x4)ExtractScaleRotationMatrix(WT);
 		constants.PV		= PV;
 		constants.PVI		= PVI;
 		constants.MinZ		= Near;
 		constants.MaxZ		= Far;
 
+		const double3	xyz = GetTranslation(WT);
 		constants.CameraPOS[0]	= (float)xyz[0];
 		constants.CameraPOS[1]	= (float)xyz[1];
 		constants.CameraPOS[2]	= (float)xyz[2];
 		constants.CameraPOS[3]	= 0;
 
-		auto posDF = GetDF(xyz);
+		const DF posDF = GetDF(xyz);
 		constants.POSh = posDF.high;
 		constants.POSl = posDF.low;
 
@@ -342,13 +381,13 @@ namespace FlexKit
 
 	Camera::ConstantBuffer Camera::GetCameraPreviousConstants() const
 	{
-		const float4x4 prevWT   = (float4x4)previous.WT;
-		const float4x4 prevView = Inverse(prevWT);
+		const double4x4 prevWT		= previous.WT;
+		const double4x4 prevView	= Inverse(ExtractScaleRotationMatrix(prevWT));
 
 		Camera::ConstantBuffer NewData;
 		NewData.Proj			= previous.Proj;
 		NewData.View			= previous.View;
-		NewData.ViewI			= (float4x4)previous.WT;
+		NewData.ViewI			= (float4x4)ExtractScaleRotationMatrix(previous.WT);
 		NewData.PV				= previous.Proj * prevView;
 		NewData.PVI				= Inverse(previous.Proj) * prevView;
 		NewData.MinZ			= previous.nearClip;
@@ -386,8 +425,16 @@ namespace FlexKit
 
 	/************************************************************************************************/
 
+	float4x4 Camera::GetPVI() const noexcept
+	{
+		return Inverse(PV);
+	}
 
-	OrbitCameraBehavior::OrbitCameraBehavior(GameObject& go, CameraHandle handle, float movementSpeed, float3 initialPos) :
+
+	/************************************************************************************************/
+
+
+	OrbitCameraBehavior::OrbitCameraBehavior(GameObject& go, CameraHandle handle, float movementSpeed, double3 initialPos) :
 		CameraView{ go, handle }
 	{
 		yawNode		= GetZeroedNode();
@@ -409,8 +456,8 @@ namespace FlexKit
 
 	void OrbitCameraBehavior::Update(const MouseInputState& mouseInput, double dt)
 	{
-		Yaw(mouseInput.Normalized_dPos[0] * dt * pi * 50);
-		Pitch(mouseInput.Normalized_dPos[1] * dt * pi * 50);
+		Yaw(mouseInput.Normalized_dPos[0] * dt * pi * -50);
+		Pitch(mouseInput.Normalized_dPos[1] * dt * pi * -50);
 
 		float3 movementVector	{ 0 };
 		float3 forward			{ GetForwardVector() };
@@ -435,13 +482,13 @@ namespace FlexKit
 		if (keyStates.down)
 			movementVector += -up;
 
-
-		movementVector.normalize();
+		if (auto m = movementVector.magnitudeSq(); m != 0.0f)
+		    movementVector.normalize();
 
 		if (keyStates.KeyPressed())
 			velocity += movementVector * acceleration * dt;
 
-		if (velocity.magnitudeSq() > 0.001f) {
+		if (velocity.magnitudeSq() > 0.0000001f) {
 			velocity -= velocity * drag * dt;
 			TranslateWorld(velocity * dt);
 		}
@@ -453,7 +500,7 @@ namespace FlexKit
 	/************************************************************************************************/
 
 
-	void OrbitCameraBehavior::SetCameraPosition(float3 xyz)
+	void OrbitCameraBehavior::SetCameraPosition(double3 xyz)
 	{
 		SetPositionW(yawNode, xyz);
 
@@ -464,10 +511,9 @@ namespace FlexKit
 	/************************************************************************************************/
 
 
-	void OrbitCameraBehavior::TranslateWorld(float3 xyz)
+	void OrbitCameraBehavior::TranslateWorld(double3 xyz)
 	{
-		FlexKit::TranslateWorld(yawNode, xyz);
-
+		FlexKit::TranslateLocal(yawNode, xyz);
 		MarkCameraDirty();
 	}
 
@@ -484,7 +530,7 @@ namespace FlexKit
 			FlexKit::Yaw(yawNode, xyz[1]);
 
 		if (xyz[2] != 0.0f)
-			FlexKit::Roll(pitchNode, xyz[2]);
+			FlexKit::Roll(rollNode, xyz[2]);
 
 		MarkCameraDirty();
 	}
@@ -563,19 +609,24 @@ namespace FlexKit
 	/************************************************************************************************/
 
 
+	double3	OrbitCameraBehavior::GetPositionW() noexcept
+	{
+		return FlexKit::GetPositionW(yawNode);
+	}
+
 	Quaternion	OrbitCameraBehavior::GetOrientation()
 	{
-		return FlexKit::GetOrientation(pitchNode);
+		return FlexKit::GetOrientation(rollNode);
 	}
 
 
-	/************************************************************************************************/
+	/***********************************^*************************************************************/
 
 
 	float3 OrbitCameraBehavior::GetForwardVector()
 	{
 		Quaternion Q = GetOrientation();
-		return -(Q * float3(0, 0, 1)).normal();
+		return (Q * float3(0, 0, -1)).normal();
 	}
 
 
@@ -585,7 +636,7 @@ namespace FlexKit
 	float3 OrbitCameraBehavior::GetRightVector()
 	{
 		Quaternion Q = GetOrientation();
-		return -(Q * float3(-1, 0, 0)).normal();
+		return (Q * float3(1, 0, 0)).normal();
 	}
 
 
@@ -670,6 +721,34 @@ namespace FlexKit
 	/************************************************************************************************/
 
 
+	float3 OrbitCameraForward(GameObject& gameObject) noexcept
+	{
+		return Apply(gameObject,
+			[&](OrbitCameraBehavior& orbitCamera) -> float3
+			{
+				return orbitCamera.GetForwardVector();
+			},
+		    []() -> float3 { return float3{ 0, 0, 0 }; });
+	}
+
+
+	/************************************************************************************************/
+
+
+	float3 OrbitCameraRight(GameObject& gameObject) noexcept
+	{
+		return Apply(gameObject,
+			[&](OrbitCameraBehavior& orbitCamera) -> float3
+			{
+				return orbitCamera.GetRightVector();
+			}, 
+			[]() -> float3 { return float3{ 0, 0, 0 }; });
+	}
+
+
+	/************************************************************************************************/
+
+
 	UpdateTask& QueueOrbitCameraUpdateTask(
 					UpdateDispatcher&		dispatcher, 
 					OrbitCameraBehavior&	orbitCamera, 
@@ -697,6 +776,7 @@ namespace FlexKit
 				FK_LOG_9("OrbitCamera Update");
 
 				orbitCamera.Update(data.mouseState, data.dt);
+				orbitCamera.MarkCameraDirty();
 			});
 
 		return data;
@@ -886,6 +966,16 @@ namespace FlexKit
 		return GetCamera(handle).GetPV();
 	}
 
+	float4x4 CameraComponent::GetCameraPVI(CameraHandle handle)
+	{
+		return GetCamera(handle).GetPVI();
+	}
+
+	float4x4 CameraComponent::GetCameraProj(CameraHandle handle)
+	{
+		return GetCamera(handle).Proj;
+	}
+
 
 	/************************************************************************************************/
 
@@ -1070,13 +1160,15 @@ namespace FlexKit
 	{
 		auto node = GetCameraNode(camera);
 
-		return GetFrustum(
+		auto f = GetFrustum(
 			GetCameraAspectRatio(camera),
 			GetCameraFOV(camera),
 			GetCameraNear(camera),
 			GetCameraFar(camera),
 			GetPositionW(node),
 			GetOrientation(node));
+
+		return f;
 	}
 
 	Frustum GetFrustumVS(CameraHandle camera)

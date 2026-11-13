@@ -330,6 +330,9 @@ namespace FlexKit
 
 		void Remove(VisibilityHandle handle)
 		{
+			if (handle == InvalidHandle)
+				return;
+
 			auto lastElement			= std::move(elements.back());
 			elements[handles[handle]]	= std::move(lastElement);
 			elements.pop_back();
