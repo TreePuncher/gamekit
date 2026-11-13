@@ -13,11 +13,11 @@ namespace FlexKit
 	public:
 		struct alignas(256) ConstantBuffer
 		{
-			float4x4_GPU	View;
-			float4x4_GPU	ViewI;
-			float4x4_GPU	Proj;
-			float4x4_GPU	PV;			//  Projection x View
-			float4x4_GPU	PVI;		// (Projection x View)^-1
+			float4x4_GPU View;
+			float4x4_GPU ViewI;
+			float4x4_GPU Proj;
+			float4x4_GPU PV;		//  Projection x View
+			float4x4_GPU PVI;		// (Projection x View)^-1
 			
 		    float4 CameraPOS;
 			float4 POSh	= 0;
@@ -38,7 +38,6 @@ namespace FlexKit
 			{
 				return sizeof(ConstantBuffer);
 			}
-
 		};
 
 
@@ -49,6 +48,7 @@ namespace FlexKit
 		ConstantBuffer	GetConstants() const;
 		ConstantBuffer	GetCameraPreviousConstants() const;
 		float4x4		GetPV() const noexcept;
+		float4x4		GetPVI() const noexcept;
 
 		NodeHandle	Node;
 
@@ -60,11 +60,11 @@ namespace FlexKit
 		float	fStop;	// Future
 		float	ISO;	// Future
 
-		float4x4 View;
-		float4x4 Proj;
-		double4x4 WT;	// World Transform
-		float4x4 PV;	// Projection x View
-		float4x4 IV;	// Inverse Transform
+		float4x4 View = float4x4::Identity();
+		float4x4 Proj = float4x4::Identity();
+		double4x4 WT = double4x4::Identity();	// World Transform
+		float4x4 PV = float4x4::Identity();	// Projection x View
+		float4x4 IV = float4x4::Identity();	// Inverse Transform
 
 
 		struct PreviousFrameState
@@ -134,6 +134,8 @@ namespace FlexKit
 		Camera::ConstantBuffer			GetCameraConstants			(CameraHandle);
 		Camera::ConstantBuffer			GetCameraPreviousConstants	(CameraHandle);
 		float4x4						GetCameraPV					(CameraHandle);
+		float4x4						GetCameraPVI				(CameraHandle);
+		float4x4						GetCameraProj				(CameraHandle);
 
 		UpdateTaskTyped<_CameraUpdate>&	QueueCameraUpdate(UpdateDispatcher& dispatcher);
 		
@@ -192,6 +194,8 @@ namespace FlexKit
 	inline Camera::ConstantBuffer			GetCameraConstants			(CameraHandle camera) { return CameraComponent::GetComponent().GetCameraConstants(camera);			}
 	inline Camera::ConstantBuffer			GetCameraPreviousConstants	(CameraHandle camera) { return CameraComponent::GetComponent().GetCameraPreviousConstants(camera);	}
 	inline float4x4							GetCameraPV					(CameraHandle camera) { return CameraComponent::GetComponent().GetCameraPV(camera);					}
+	inline float4x4							GetCameraPVI				(CameraHandle camera) { return CameraComponent::GetComponent().GetCameraPVI(camera);				}
+	inline float4x4							GetCameraProj				(CameraHandle camera) { return CameraComponent::GetComponent().GetCameraProj(camera);				}
 
 	inline void								MarkCameraDirty				(CameraHandle camera) { return CameraComponent::GetComponent().MarkDirty(camera); }
 
@@ -218,12 +222,12 @@ namespace FlexKit
 		public CameraView
 	{
 	public:
-		OrbitCameraBehavior(GameObject&, CameraHandle Handle = CameraComponent::GetComponent().CreateCamera(), float MovementSpeed = 100, float3 InitialPos = {0, 0, 0});
+		OrbitCameraBehavior(GameObject&, CameraHandle Handle = CameraComponent::GetComponent().CreateCamera(), float MovementSpeed = 100, double3 InitialPos = {0, 0, 0});
 
 		void Update				(const MouseInputState& MouseInput, double dt);
 
-		void SetCameraPosition	(float3 xyz);
-		void TranslateWorld		(float3 xyz);
+		void SetCameraPosition	(double3 xyz);
+		void TranslateWorld		(double3 xyz);
 
 		void Yaw				(float Degree);
 		void Pitch				(float Degree);
@@ -232,6 +236,7 @@ namespace FlexKit
 
 		bool HandleEvent(const Event& evt);
 
+		double3		GetPositionW() noexcept;
 		Quaternion	GetOrientation();
 		float3		GetForwardVector();
 		float3		GetRightVector();
@@ -244,7 +249,7 @@ namespace FlexKit
 		NodeHandle		rollNode;
 		float			moveRate;
 
-		float3			velocity		= 0;
+		float3			velocity{0, 0, 0};
 		float			acceleration	= 50;
 		float			drag			= 5.0;
 
@@ -288,6 +293,9 @@ namespace FlexKit
 	void OrbitCameraYaw(
 		GameObject&		gameObject,
 		const float		t);
+
+	float3 OrbitCameraForward	(GameObject& gameObject) noexcept;
+	float3 OrbitCameraRight		(GameObject& gameObject) noexcept;
 
 	UpdateTask&	QueueOrbitCameraUpdateTask(
 		UpdateDispatcher&		dispatcher,

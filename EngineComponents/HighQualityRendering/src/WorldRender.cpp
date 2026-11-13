@@ -823,7 +823,6 @@ namespace FlexKit
 		auto& visableLights		= scene.GetVisableLights(dispatcher, camera, sceneBVH, temporary);
 		auto& lightUpdate		= scene.UpdateLights(dispatcher, sceneBVH, visableLights, temporary, persistent);
 
-
 		LoadLodLevels(dispatcher, passes, drawSceneDesc.camera, renderSystem, *persistent);
 
 		passes.AddInput(sceneBVH);
@@ -874,7 +873,6 @@ namespace FlexKit
 				*UAVPool,
 				temporary);
 		/*
-
 		auto& morphTargets = BuildMorphTargets(
 				frameGraph,
 				dispatcher,
@@ -883,6 +881,7 @@ namespace FlexKit
 				*UAVPool,
 				temporary);
         */
+
 		auto& gbufferPass =
 			clusteredRender.FillGBuffer1(
 				dispatcher,
@@ -1184,28 +1183,28 @@ namespace FlexKit
 				MaterialComponent& materials = MaterialComponent::GetComponent();
 				for (auto& brush : brushes)
 				{
-					MaterialView& materialView = *(MaterialView*)brush.gameObject->GetView(MaterialComponentID);
-					MaterialComponent& materials = MaterialComponent::GetComponent();
+					MaterialView* materialView = (MaterialView*)brush.gameObject->GetView(MaterialComponentID);
 
+					if (!materialView)
+						continue;
 
-					auto UploadMaterialConstants = [&](this auto& self, MaterialComponentData& material) -> void
+					auto UploadMaterialConstants = [&](this auto& self, MaterialComponentData& material, MaterialView* view) -> void
 						{
 							for (auto subHndl : material.subMaterials)
-								self(materials.entries[subHndl]);
+								self(materials.entries[subHndl], view);
 
-							DevicePointer constants		= materialView.GetProperty<DevicePointer>(PBRConstantsID).value_or(0);
-							uint64_t constantsTimeStamp = materialView.GetProperty<uint64_t>(PBRConstantsLastUpdateID).value_or(-1);
+							DevicePointer constants		= materialView->GetProperty<DevicePointer>(PBRConstantsID).value_or(0);
+							uint64_t constantsTimeStamp = materialView->GetProperty<uint64_t>(PBRConstantsLastUpdateID).value_or(-1);
 
 							if (constantsTimeStamp == 0xffffffffffffffff || material.lastChanged > constantsTimeStamp)
 							{
-							    auto constantAlloc = persistent.AllocBlocks(1, currentID);
-							    if (constantAlloc)
+							    if (std::optional<GPURange> constantAlloc = persistent.AllocBlocks(1, currentID); constantAlloc)
 							    {
 									auto&& [devicePtr, offset, size, resource] = constantAlloc.value();
 
 									persistent.Free(constants);
-								    materialView.SetProperty(PBRConstantsID, constantAlloc.value().devicePtr);
-									materialView.SetProperty(PBRConstantsLastUpdateID, counter);
+								    materialView->SetProperty(PBRConstantsID, constantAlloc.value().devicePtr);
+									materialView->SetProperty(PBRConstantsLastUpdateID, counter);
 
 								    auto pbrConstants = brush->GetPBRConstants();
 									auto tmpSpace = cctx.Reserve(sizeof(pbrConstants));
@@ -1221,7 +1220,7 @@ namespace FlexKit
 
 						};
 
-				    UploadMaterialConstants(materials.entries[materialView.handle]);
+				    UploadMaterialConstants(materials.entries[materialView->handle], materialView);
 				}
 
 				renderSystem.SubmitUploadQueues(&copyHandle, 1);

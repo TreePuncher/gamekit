@@ -31,14 +31,6 @@ namespace FlexKit
 	};
 
 
-	struct WT_Entry
-	{
-		double4x4 m4x4; // Cached
-
-		void SetToIdentity();
-	};
-	
-
 	struct SceneNodes
 	{
 		enum StateFlags : char
@@ -53,7 +45,7 @@ namespace FlexKit
 
 		Vector<Node>            Nodes;
 		Vector<LT_Entry>	    LT;
-		Vector<WT_Entry>        WT;
+		Vector<double4x4>       WT;
 		Vector<char>            Flags;
 
 		NodeHandle  root;

@@ -3,16 +3,15 @@
 #include <TextureStreamingUtilities.hpp>
 #include <ShadowMapping.hpp>
 #include <Transforms.hpp>
-#include "CameraComponent.hpp"
+#include <CameraComponent.hpp>
 #include <objloader.hpp>
 #include <imgui.h>
-
 #include <CBT.hpp>
 #include <PlanetComponent.hpp>
 #include <ModifiableShape.hpp>
 #include <HalfEdgeMesh.hpp>
-#include <chrono>
 
+#include <chrono>
 #include <print>
 #include <pix3.h>
 
@@ -31,14 +30,8 @@ namespace
             worldRender             { GetRenderSystem(), GetAllocatorMT(),{},{} },
             shadowMapper            { GetRenderSystem(), GetAllocator() },
 
-            visibilityComponent     { GetAllocatorMT() },
-            cameras                 { GetAllocator() },
-            materials               { GetRenderSystem(), GetAllocatorMT(), &textureStreamingEngine },
-            shadowMaps              { GetAllocatorMT() },
-            lights                  { GetAllocator() },
             scene                   { GetAllocator() },
-            brushes                 { GetAllocator() },
-            planet                  { GetAllocator() },
+            planet                  { CreateComponent<PlanetComponent>(GetAllocatorMT()) },
 
             gbuffer                 { GetRenderWindow().GetWH(), GetRenderSystem() },
             depthBuffer             { GetRenderSystem(), GetRenderWindow().GetWH() },
@@ -54,39 +47,31 @@ namespace
 
             const double offset = 0.0;
 
-            auto cameraNode         = GetZeroedNode();
-            auto& cameraNodeView    = cameraObj->AddView<SceneNodeView>(cameraNode);
-            auto& camera            = cameraObj->AddView<CameraView>();
+            NodeHandle cameraNode = GetZeroedNode();
+            orbitCamera = &cameraObj->AddView<OrbitCameraBehavior>();
+            orbitCamera->SetCameraAspectRatio(GetRenderWindow().GetAspectRatio());
+            orbitCamera->SetCameraFOV(pi / 4);
+            orbitCamera->SetCameraFar(200);
+            orbitCamera->SetCameraAspectRatio(GetRenderWindow().GetAspectRatio());
+            orbitCamera->TranslateWorld({ 00.0, 0.0, 15.0 });
+            orbitCamera->MarkCameraDirty();
 
-            camera.SetCameraNode(cameraNode);
-            camera.SetCameraAspectRatio(GetRenderWindow().GetAspectRatio());
-            if (useGeoSphere)
-                cameraNodeView.TranslateWorld({ offset, offset + 501.09, 4 });
-                //cameraNodeView.TranslateWorld({ offset, offset, 4 });
-            else 
-                cameraNodeView.TranslateWorld({ offset, offset + 4, 4 });
-
-            cameraNodeView.Pitch(-pi / 6.0);
-            activeCamera    = camera;
-
+            activeCamera = *orbitCamera;
 
             const char* testMesh = nullptr;
             if (useGeoSphere)
-                testMesh = R"(assets\suzanne.obj)";
+                testMesh = R"(assets\TestCube.obj)";
             else 
                 testMesh = R"(assets\testQuad.obj)";
 
-            auto& planetNodeView = planetObj->AddView<SceneNodeView>(GetZeroedNode());
-            auto& planetView = planetObj->AddView<PlanetView>(testMesh, GetAllocator());
+            auto& planetNodeView    = planetObj->AddView<SceneNodeView>(GetZeroedNode());
+            auto& planetView        = planetObj->AddView<PlanetView>(testMesh, GetAllocator());
 
             auto& planetData = planetView.GetData();
             if (useGeoSphere)
-                planetNodeView.TranslateWorld({ offset, offset - 2, 0 });
+                planetNodeView.TranslateWorld({ offset, offset, 0 });
             else
-                planetNodeView.TranslateWorld({ offset, offset, -2 });
-
-            //Roll(*planetObj, pi / 2.0f);
-            //Yaw(*planetObj, pi);
+                planetNodeView.TranslateWorld({ offset, offset + 3, -5.0 });
 
             runOnceQueue.push_back(
                 [this](FrameGraph& frameGraph)
@@ -116,11 +101,8 @@ namespace
             a = Clock.now();
             if (useGeoSphere)
             {
-                SetPositionW(GetSceneNode(*planetObj), double3{ 0, 0, 4.0 + -750 * (1 + cos(runningTime)) / 2.0f});
                 Yaw(*planetObj, dt / 2.0f);
             }
-                //Yaw(*planetObj, 1.0 / 60.0);
-
 
             if (run)
                 runningTime += dt;
@@ -138,8 +120,7 @@ namespace
             if (ImGui::Begin("Info", nullptr))
             {
 #if 1
-                //ImGui::Text("Debug build");
-                ImGui::Text("Release build: " __DATE__);
+                ImGui::Text("Debug build: " __DATE__);
 #else
                 ImGui::Text("Release build: " __DATE__);
 #endif
@@ -187,8 +168,9 @@ namespace
         {
             runOnceQueue.Process(frameGraph);
 
-            auto& cameraUpdate = cameras.QueueCameraUpdate(dispatcher);
-            auto& transformUpdate = QueueTransformUpdateTask(dispatcher);
+            UpdateTask& updateOrbitCamera   = QueueOrbitCameraUpdateTask(dispatcher, *orbitCamera, GetMouseState(), dt);
+            auto& cameraUpdate              = CameraComponent::GetComponent().QueueCameraUpdate(dispatcher);
+            auto& transformUpdate           = QueueTransformUpdateTask(dispatcher);
 
             cameraUpdate.AddInput(transformUpdate);
 
@@ -274,8 +256,6 @@ namespace
                     PIXEndCapture(false);
                 }
             }
-
-            //std::this_thread::sleep_for(std::chrono::milliseconds{ 62 });
         }
 
         bool EventHandler(struct Event& evt) final override
@@ -365,22 +345,20 @@ namespace
                 run = !run;
                 return true;
             }
+            else if (evt.InputSource == Event::InputType::Keyboard && evt.mData1.mKC[0] == KC_M && evt.Action == Event::InputAction::Pressed)
+            {
+                ToggleMouse(!mouse);
+                mouse = !mouse;
+                return true;
+            }
 
-            return false;
+            return orbitCamera->HandleEvent(evt);
         }
 
         TextureStreamingEngine      textureStreamingEngine;
-        SceneVisibilityComponent    visibilityComponent;
-        SceneNodeComponent          transformComponent;
-        CameraComponent             cameras;
-        MaterialComponent           materials;
-        ShadowMapComponent          shadowMaps;
-        LightComponent              lights;
-        BrushComponent              brushes;
-        PlanetComponent             planet;
+        PlanetComponent&            planet;
 
         WorldRender                 worldRender;
-
         ShadowMapper                shadowMapper;
 
         GBuffer                     gbuffer;
@@ -388,30 +366,31 @@ namespace
 
         Scene                       scene;
 
-        GameObject* cameraObj = nullptr;
-        GameObject* planetObj = nullptr;
+        GameObject*     cameraObj       = nullptr;
+        GameObject*     planetObj       = nullptr;
+        CameraHandle    activeCamera    = InvalidHandle;
 
-        CameraHandle                activeCamera = InvalidHandle;
-
+        OrbitCameraBehavior* orbitCamera = nullptr;
         RunOnceQueue<void(FrameGraph&)> runOnceQueue;
 
-        bool singleStep = true;
-        bool update = false;
-        bool captureSimplify = false;
-        bool captureTorture = false;
-        bool torture = false;
-        bool vsync = true;
-        uint tortureFrameCounter = 0;
+        bool mouse                  = false;
+        bool singleStep             = true;
+        bool update                 = false;
+        bool captureSimplify        = false;
+        bool captureTorture         = false;
+        bool torture                = false;
+        bool vsync                  = true;
+        uint tortureFrameCounter    = 0;
 
-        bool run = true;
-        double runningTime = 0.0;
+        bool run            = false;
+        double runningTime  = 0.0;
 
         enum class TessellationMode
         {
-            Adaptive = 0,
-            Tessellate = 1,
-            Decimate = 2,
-            Pause = 3,
+            Adaptive    = 0,
+            Tessellate  = 1,
+            Decimate    = 2,
+            Pause       = 3,
             DecimateAll = 4,
         }   mode = TessellationMode::Pause;
 
@@ -425,6 +404,14 @@ namespace
 int main()
 {
     std::println("starting!");
-    return RunExample<TerrainRenderingState>(ExampleDescription{ .WH = { 1920, 1080 }, .windowName = "Basic Terrain Rendering!", .debugMode = false, .fullscreen = false, .vsync = true });
+    return RunExample<TerrainRenderingState>(
+        ExampleDescription
+        {
+            .WH             = { 1920, 1080 }, 
+            .windowName     = "Basic Terrain Rendering!", 
+            .debugMode      = false, 
+            .fullscreen     = false, 
+            .vsync          = true
+        });
 }
 

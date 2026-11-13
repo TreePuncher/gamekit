@@ -362,27 +362,16 @@ void ClassifyMain(const uint3 XYZ : SV_DispatchThreadID)
 	POS_WS[1] = mul(WT, vertexBuffer[i1].xyz);
 	POS_WS[2] = mul(WT, vertexBuffer[i2].xyz);
 
-    //POS_WS[0] = float4(vertexBuffer[i0].xyz, 1.0f);
-	//POS_WS[1] = float4(vertexBuffer[i1].xyz, 1.0f);
-	//POS_WS[2] = float4(vertexBuffer[i2].xyz, 1.0f);
-
-	//const float3x3 posM =
-	//	mul(m,
-	//	    float3x3(
-	//			mul(View, POS_WS[i0]).xyz,
-	//			mul(View, POS_WS[i1]).xyz,   
-    //            mul(View, POS_WS[i2]).xyz));       
-
 	float3x3 posM =
 		mul(m,
 		    float3x3(
-				POS_WS[0],
-				POS_WS[1],
-                POS_WS[2]));
+				POS_WS[0] + o,
+				POS_WS[1] + o,
+                POS_WS[2] + o));
 
-	posM[0] = mul(View, float4((posM[0]) * 500.0f + o, 1));
-	posM[1] = mul(View, float4((posM[1]) * 500.0f + o, 1));
-	posM[2] = mul(View, float4((posM[2]) * 500.0f + o, 1));
+	posM[0] = mul(View, float4(posM[0], 1));
+	posM[1] = mul(View, float4(posM[1], 1));
+	posM[2] = mul(View, float4(posM[2], 1));
 	const float detailLevel = TriangleLevelOfDetail_Perspective(posM);
 
 	if ((debug == 0 && d < (63 - depth0) && detailLevel > 1.0) ||
@@ -435,7 +424,7 @@ void ClassifyMain(const uint3 XYZ : SV_DispatchThreadID)
 		}
 	}
 	else if (
-	    debug == 0 && (d > 0 && detailLevel < -1.0f) ||
+	    debug == 0 && (d > 0 && detailLevel < 1.0f) ||
 	    (d > 0 && (debug == 0x02)) ||
 		(d > 0 && (debug == 0x04)))
 	{

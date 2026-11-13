@@ -168,7 +168,7 @@ namespace FlexKit
 
 
 	float							Intersects(const Ray& R, const Plane& P) noexcept;
-	bool							Intersects(const Frustum& F, const BoundingSphere BS);
+	bool							Intersects(const Frustum& F, const BoundingSphere& BS);
 	bool							Intersects(const Frustum& frustum, const AABB aabb) noexcept;
 	bool							Intersects(const AABB a, const AABB b) noexcept;
 

@@ -1,4 +1,6 @@
 #pragma once
+
+#if 0
 #include "BuildSettings.hpp"
 #include "CameraComponent.hpp"
 #include "Components.hpp"
@@ -1084,3 +1086,5 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 **********************************************************************/
+
+#endif

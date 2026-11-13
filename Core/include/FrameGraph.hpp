@@ -2876,6 +2876,13 @@ namespace FlexKit
 					false);
 
 				const IPipelineState*			pipelineState = frameResources.GetPipelineState(data.state, allocator);
+
+				if (!pipelineState)
+				{
+					FK_LOG_ERROR("Pipeline state not found!");
+					return;
+				}
+
 				const IPipelineInterface*		pipelineInterface = pipelineState->GetInterface();
 
 				context.SetPipelineState	(pipelineState);
@@ -2885,7 +2892,7 @@ namespace FlexKit
 				ShapeDraw::RenderMode PreviousMode = ShapeDraw::RenderMode::Triangle;
 				for (const auto& D : data.draws)
 				{
-
+					context.BeginEvent_DEBUG("DrawShape");
 					switch (D.Mode) {
 						case ShapeDraw::RenderMode::Line:
 						{
@@ -2911,10 +2918,11 @@ namespace FlexKit
 					}
 
 					context.SetVertexBuffers({ D.vertices });
-					context.SetGraphicsConstantBufferView(2, D.constants);
+					context.SetGraphicsConstantBufferView(0, D.constants);
 					context.Draw(D.vertexCount, 0);
 					
 					PreviousMode = D.Mode;
+					context.EndEvent_DEBUG();
 				}
 			});
 	} 

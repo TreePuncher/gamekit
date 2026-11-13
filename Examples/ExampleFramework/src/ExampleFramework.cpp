@@ -1,5 +1,9 @@
 #include <Application.hpp>
 #include <FrameGraph.hpp>
+
+#include <CameraComponent.hpp>
+#include <Materials.hpp>
+#include <Scene.hpp>
 #include <TriggerComponent.hpp>
 #include <imgui.h>
 
@@ -9,12 +13,13 @@
 
 #include "ExampleFramework.hpp"
 
+
 namespace FlexKit
 {
 	struct BaseExampleState : FrameworkState
 	{
 		BaseExampleState(GameFramework& IN_framework, const ExampleDescription& desc);
-		virtual ~BaseExampleState();
+		virtual ~BaseExampleState() override;
 
 	    UpdateTask* Update(EngineCore& core, UpdateDispatcher& dispatcher, double dt) final;
 		UpdateTask* Draw(UpdateTask* update, EngineCore& core, UpdateDispatcher& dispatcher, double dt, FrameGraph& frameGraph) final;
@@ -28,18 +33,27 @@ namespace FlexKit
 		uint32_t				fpsCounter		= 0;
 		uint32_t				fps				= 0;
 
-		uint2					WH;
+		uint2					WH				= { 0, 0 };
 		bool					vsync			= false;
 		IRenderWindow*			renderWindow	= nullptr;
 		VertexBufferHandle		vBuffer			= InvalidHandle;
 		ConstantBufferHandle	cBuffer			= InvalidHandle;
+		MaterialHandle			defaultMaterial	= InvalidHandle;
 
-		ObjectPool<GameObject>	objectPool;
-		TriggerComponent		triggers;
+		Vector<ComponentBase*>		userComponents;
+		ObjectPool<GameObject>		objectPool;
+		TriggerComponent			triggers;
+		MaterialComponent			materials;
+		CameraComponent             cameras;
+		SceneVisibilityComponent	visibility;
+		SceneNodeComponent			nodes;
+		ShadowMapComponent          shadowMaps;
+		LightComponent              lights;
+		BrushComponent              brushes;
 
-		MouseInputState			mouseState;
+		MouseInputState				mouseState;
 
-		std::unique_ptr<ExampleState>	exampleState;
+		std::unique_ptr<ExampleState>	userState;
 	};
 
 
@@ -47,6 +61,14 @@ namespace FlexKit
 	    FrameworkState	{ IN_framework },
 	    triggers		{ GetAllocatorMT(), GetAllocatorMT() },
 	    objectPool		{ GetAllocatorMT(), 1024 * 70 }, 
+		materials		{ GetRenderSystem(), GetAllocatorMT() },
+	    visibility		{ GetAllocatorMT() },
+		cameras			{ GetAllocatorMT() },
+		shadowMaps		{ GetAllocatorMT() },
+	    lights			{ GetAllocatorMT() },
+	    brushes			{ GetAllocatorMT() },
+		userComponents	{ GetAllocatorMT() },
+		nodes			{  },
         WH				{ desc.WH }
     {
 	    Win32RenderWindowDesc windowDesc = DefaultWindowDesc(desc.WH, DeviceFormat::R16G16B16A16_FLOAT, desc.fullscreen);
@@ -64,13 +86,20 @@ namespace FlexKit
 
 	    vBuffer = GetRenderSystem().CreateVertexBuffer(512 * KILOBYTE, false);
 	    cBuffer = GetRenderSystem().CreateConstantBuffer(512 * KILOBYTE, false);
+
+		defaultMaterial = materials.CreateMaterial();
+		materials.AddRef(defaultMaterial);
+		materials.SetProperty(defaultMaterial, GetCRCGUID(PBR_ALBEDO), float4{ 0.3f, 0.3f, 0.3f, 0.3f });
+		materials.Add2Pass(defaultMaterial, PassHandle{ GetCRCGUID(PBR_CLUSTERED_DEFERRED_STATIC) });
+
+		GetRenderSystem().RegisterPSOLoader(DRAW_3D_PSO, CreateDrawLineStatePSO);
     }
 
 
     BaseExampleState::~BaseExampleState()
     {
-		exampleState.reset();
 	    renderWindow->Release();
+		materials.ReleaseMaterial(defaultMaterial);
 
 	    GetRenderSystem().ReleaseVB(vBuffer);
 	    GetRenderSystem().ReleaseCB(cBuffer);
@@ -83,15 +112,15 @@ namespace FlexKit
 		mouseState = UpdateCapturedMouseInput(dt, renderWindow);
 
 		UpdateTask* out = nullptr;
-		if (exampleState)
-    		out = exampleState->Update(core, dispatcher, dt);
+		if (userState)
+    		out = userState->Update(core, dispatcher, dt);
 	
         framework.UpdateDebugUI(*renderWindow, core, dispatcher, dt);
 
 	    ImGui::NewFrame();
 		
-        if (exampleState)
-		    exampleState->DrawUI();
+        if (userState)
+		    userState->DrawUI();
 	    
         ImGui::EndFrame();
 	    ImGui::Render();
@@ -119,8 +148,8 @@ namespace FlexKit
 
 	    ClearBackBuffer(frameGraph, renderTarget);
 
-		if (exampleState)
-			exampleState->Draw(update, core, dispatcher, dt, frameGraph);
+		if (userState)
+			userState->Draw(update, core, dispatcher, dt, frameGraph);
 
 	    framework.DrawDebugUI(dt, dispatcher, frameGraph, renderTarget);
 	    PresentBackBuffer(frameGraph, *renderWindow);
@@ -131,8 +160,8 @@ namespace FlexKit
 
     void BaseExampleState::PostDrawUpdate(EngineCore& core, double dt)
     {
-		if (exampleState)
-			exampleState->PostDraw(core, dt);
+		if (userState)
+			userState->PostDraw(core, dt);
 
 		t += dt;
 	    renderWindow->Present(vsync ? 1 : 0);
@@ -152,8 +181,8 @@ namespace FlexKit
 		if (framework.HandleDebugInput(evt))
 			return true;
 
-		if (exampleState)
-		    return exampleState->EventHandler(evt);
+		if (userState)
+		    return userState->EventHandler(evt);
 	    
         return false;
     }
@@ -193,12 +222,19 @@ namespace FlexKit
 		{
 			if (exampleState)
 			{
+				exampleState->userState.reset();
+
 				exampleState->objectPool.Visit(
 					[&](GameObject& gameObject)
 					{
 						exampleState->objectPool.Release(gameObject);
 					});
+				
+				auto& allocator = fkApp->GetFramework().core.GetBlockMemory();
+				for (auto& component : exampleState->userComponents)
+					allocator.release_allocation(*component);
 
+				exampleState->userComponents.clear();
 				fkApp->PopState();
 				fkApp->Release();
 
@@ -245,7 +281,7 @@ namespace FlexKit
 
 	void SetExampleState(std::unique_ptr<ExampleState> state)
 	{
-		app->exampleState->exampleState = std::move(state);
+		app->exampleState->userState = std::move(state);
 	}
 
 	ExampleState::~ExampleState()
@@ -307,10 +343,22 @@ namespace FlexKit
 		return app->exampleState->fps;
     }
 
+	MaterialHandle ExampleState::DefaultMaterial()
+    {
+		return app->exampleState->defaultMaterial;
+    }
+
 	void ExampleState::SetVSync(bool sync)
 	{
 		app->exampleState->vsync = sync;
 	}
+
+
+	void ExampleState::AddComponent(ComponentBase& component) 
+    {
+		app->exampleState->userComponents.push_back(&component);
+    }
+
 
 	void ExampleState::ToggleMouse(bool b)
     {

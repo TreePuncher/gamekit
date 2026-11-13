@@ -1807,7 +1807,8 @@ namespace FlexKit
 					AlignedSize<ForwardDrawConstants>();
 
 				auto passConstantBuffer		= resources.ReserveCB(passBufferSize);
-				auto t = GetCameraConstants(shared.camera);
+				auto t						= GetCameraConstants(shared.camera);
+				auto camPos					= GetCameraNode(shared.camera);
 				const auto cameraConstants	= ConstantBufferDataSet{ t, passConstantBuffer };
 
 				static auto* gpass = resources.GetPipelineState(GBUFFERPASSSTATIC, allocator);
@@ -1863,8 +1864,7 @@ namespace FlexKit
 				TriMesh* prevMesh = nullptr;
 				const TriMesh::LOD_Runtime* prevLOD = nullptr;
 
-
-				for (auto&& [I, brush] : enumerate(std::span{ begin, end }))
+			    for (auto&& [I, brush] : enumerate(std::span{ begin, end }))
 				{
 					if (!brush->meshes.size())
 						continue;
@@ -1900,10 +1900,10 @@ namespace FlexKit
 
 					for (size_t J = 0; J < meshCount; J++)
 					{
-						auto mesh = brush->meshes[J];
-						auto* triMesh = GetMeshResource(mesh);
-						auto  lodIdx = brush.LODlevel[J];
-						auto  lod = &triMesh->lods[lodIdx];
+						auto mesh		= brush->meshes[J];
+						auto* triMesh	= GetMeshResource(mesh);
+						auto  lodIdx	= brush.LODlevel[J];
+						auto  lod		= &triMesh->lods[lodIdx];
 
 						if (triMesh != prevMesh || prevLOD != lod)
 						{
@@ -1922,8 +1922,8 @@ namespace FlexKit
 								});
 						}
 
-						auto& submeshes = lod->subMeshes;
-						const size_t	subMeshesEnd = submeshes.size();
+						const auto& submeshes = lod->subMeshes;
+						const size_t subMeshesEnd = submeshes.size();
 
 						for (size_t K = 0; K < subMeshesEnd; K++)
 						{

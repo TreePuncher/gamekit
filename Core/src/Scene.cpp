@@ -768,7 +768,11 @@ namespace FlexKit
 
 	void Scene::AddGameObject(GameObject& go)
 	{
-		auto& view = go.AddView<SceneVisibilityView>(GetSceneNode(go), sceneID);
+		NodeHandle node = GetSceneNode(go);
+		if (node == InvalidHandle)
+			go.AddView<SceneNodeView>(node = GetZeroedNode());
+
+		auto& view = go.AddView<SceneVisibilityView>(node, sceneID);
 		sceneEntities.push_back(view);
 
 		Trigger(go, AddedToSceneID);
@@ -776,11 +780,7 @@ namespace FlexKit
 
 	void Scene::OwnGameObject(GameObject& go)
 	{
-		auto& view = go.AddView<SceneVisibilityView>(GetSceneNode(go), sceneID);
-		sceneEntities.push_back(view);
-
-		Trigger(go, AddedToSceneID);
-
+		AddGameObject(go);
 		ownedGameObjects.push_back(&go);
 	}
 
@@ -1121,20 +1121,22 @@ namespace FlexKit
 			if (potentialVisible.visable &&
 				potentialVisible.entity->hasView(BrushComponent::GetComponentID()))
 			{
-				auto Ls = GetLocalScale(potentialVisible.node).x;
-				auto Pw = GetPositionW(potentialVisible.node);
-				auto Lq = GetOrientation(potentialVisible.node);
+				const float			Ls = GetLocalScale(potentialVisible.node).x;
+				const double3		Pw = GetPositionW(potentialVisible.node);
+				const Quaternion	Lq = GetOrientation(potentialVisible.node);
 				auto BS = BoundingSphere{
 					Lq * potentialVisible.boundingSphere.xyz() + Pw,
 					Ls * potentialVisible.boundingSphere.w };
 
-//					if (Intersects(F, BS))
+				if (Intersects(F, BS))
+				{
 					Apply(*potentialVisible.entity,
 						[&](BrushView& view)
 						{
 							const auto& brush = view.GetBrush();
 							PushDraw(*potentialVisible.entity, brush, solid, Pw, camPOS);
 						});
+				}
 			}
 		}
 

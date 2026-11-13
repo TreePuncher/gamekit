@@ -277,12 +277,8 @@ namespace FlexKit
 
 		out.bisectorBuffer	= renderSystem.CreateGPUResource(GPUResourceDesc::UAVResource(sizeof(Bisector) * uint32_t(1 << 17)));
 		out.neighborBuffer	= renderSystem.CreateGPUResource(GPUResourceDesc::UAVResource(sizeof(BisectorNeighbors) * uint32_t(1 << 17)));
-
-
-		const size_t edgeByteSize			= sizeof(HEEdge) * shape.wEdges.size();
-		const size_t vertexBufferByteSize	= sizeof(HalfEdgeVertex) * meshPoints.size();
-		out.heBuffer		= renderSystem.CreateGPUResource(GPUResourceDesc::StructuredResource(edgeByteSize));
-		out.vertexBuffer	= renderSystem.CreateGPUResource(GPUResourceDesc::StructuredResource(vertexBufferByteSize));
+		out.heBuffer		= renderSystem.CreateGPUResource(GPUResourceDesc::StructuredResource(halfEdges.ByteSize()));
+		out.vertexBuffer	= renderSystem.CreateGPUResource(GPUResourceDesc::StructuredResource(meshPoints.ByteSize()));
 		out.indexBuffer		= renderSystem.CreateGPUResource(GPUResourceDesc::StructuredResource(indexBuffer.ByteSize()));
 		out.depth0			= depth0;
 		out.depthMax		= depthMax;
@@ -290,8 +286,8 @@ namespace FlexKit
 		auto uploadCtx = renderSystem.GetImmediateCopyQueue();
 		auto& ctx			= renderSystem.GetCopyContext(uploadCtx);
 		auto bisectorUpload = ctx.Reserve(sizeof(Bisector) * bisectors.size());
-		auto heUpload		= ctx.Reserve(edgeByteSize);
-		auto vbUpload		= ctx.Reserve(vertexBufferByteSize);
+		auto heUpload		= ctx.Reserve(halfEdges.ByteSize());
+		auto vbUpload		= ctx.Reserve(meshPoints.ByteSize());
 		auto indexUpload	= ctx.Reserve(indexBuffer.ByteSize());
 		auto neighborUpload	= ctx.Reserve(neighbors.ByteSize());
 

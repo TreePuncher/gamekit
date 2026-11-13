@@ -188,7 +188,7 @@ namespace FlexKit
 			return;
 
 		const auto idx = handles[material];
-		std::atomic_ref refCount(entries[idx].refCount);
+		std::atomic_ref refCount{ entries[idx].refCount };
 
 		if(refCount.load(std::memory_order_acquire) > 0)
 			refCount.fetch_sub(1, std::memory_order_acq_rel);
@@ -207,7 +207,7 @@ namespace FlexKit
 			for (auto& texture : textures)
 				ReleaseTexture(texture);
 
-			const auto idx = handles[material];
+			//const auto idx = handles[material];
 
 			if (material_ref.textureDescriptors.size)
 				renderSystem.ReleaseDescriptorRange(material_ref.textureDescriptors, material_ref.lastUsed);
@@ -254,6 +254,7 @@ namespace FlexKit
 			AddRef(material.parent);
 
 		const auto handle = handles.GetNewHandle();
+		material.handle = handle;
 		handles[handle] = clone;
 
 		return handle;

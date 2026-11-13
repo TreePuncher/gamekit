@@ -1058,6 +1058,67 @@ namespace FlexKit
 			case 3:		return 0b1000;
 			}
 		}
+
+		constexpr void Broadcast(TY x) noexcept
+		{
+			if constexpr (std::is_same_v<TY, float> && !std::is_constant_evaluated())
+			{
+				if constexpr (simd256Enabled)
+				    for (auto& v : m256)
+					    v = simde_mm256_set1_ps(x);
+				else if constexpr (simd128Enabled)
+					for (auto& v : m128)
+						v = simde_mm128_set1_ps(x);
+			}
+			else if constexpr (std::is_same_v<TY, double> && !std::is_constant_evaluated())
+			{
+				if constexpr (simd256Enabled)
+				    for (auto& v : m256)
+					    v = simde_mm256_set1_pd(x);
+				else if constexpr (simd128Enabled)
+					for (auto& v : m128)
+						v = simde_mm128_set1_pd(x);
+			}
+			else if constexpr (sizeof(x) == 1 && !std::is_constant_evaluated())
+			{
+				if constexpr (simd256Enabled)
+				    for (auto& v : m256)
+					    v = simde_mm256_set1_epi8(x);
+				else if constexpr (simd128Enabled)
+					for (auto& v : m128)
+						v = simde_mm128_set1_epi8(x);
+			}
+			else if constexpr (sizeof(x) == 2 && !std::is_constant_evaluated())
+			{
+				if constexpr (simd256Enabled)
+				    for (auto& v : m256)
+					    v = simde_mm256_set1_epi16(x);
+				else if constexpr (simd128Enabled)
+					for (auto& v : m128)
+						v = simde_mm128_set1_epi16(x);
+			}
+			else if constexpr (sizeof(x) == 4 && !std::is_constant_evaluated())
+			{
+				if constexpr (simd256Enabled)
+				    for (auto& v : m256)
+					    v = simde_mm256_set1_epi32(x);
+				else if constexpr (simd128Enabled)
+					for (auto& v : m128)
+						v = simde_mm128_set1_epi32(x);
+			}
+			else if constexpr (sizeof(x) == 8 && !std::is_constant_evaluated())
+			{
+				if constexpr (simd256Enabled)
+				    for (auto& v : m256)
+					    v = simde_mm256_set1_epi64x(x);
+			    else if constexpr (simd128Enabled)
+				    for (auto& v : m128)
+					    v = simde_mm128_set1_epi64x(x);
+			}
+			else
+				for (auto& v : vector)
+					v = x;
+		}
 	};
 
 	template<typename TY, bool PAD>
@@ -1124,6 +1185,12 @@ namespace FlexKit
 		{
 			auto m = _MM_SHUFFLE(0, 0, 1, 0);
 			return m;
+		}
+
+		constexpr void Broadcast(TY x) noexcept
+		{
+			for (auto& v : vector)
+				v = x;
 		}
 	};
 
@@ -1199,6 +1266,12 @@ namespace FlexKit
 		{
 			return 0b1100;
 		}
+
+		constexpr void Broadcast(TY x) noexcept
+		{
+			for (auto& v : vector)
+				v = x;
+		}
 	};
 
 	template<typename TY, bool PAD>
@@ -1206,13 +1279,28 @@ namespace FlexKit
 	{
 		using V_TY		= ConditionalType_t<std::is_same_v<double, TY>, simde__m128d, simde__m128>;
 
-		using V128_TY = ConditionalType_t<PAD, V_TY, Empty>;
-		using V256_TY =
-			ConditionalType_t<PAD, 
-	            ConditionalType_t<std::is_same_v<double, TY>, simde__m256d, simde__m256d>,
-	            Empty>;
+		using V128_TY	= ConditionalType_t<PAD, V_TY, Empty>;
+		using V256_TY	= ConditionalType_t<
+			                    PAD, 
+	                            ConditionalType_t<std::is_same_v<double, TY>, simde__m256d, simde__m256>, 
+	                            Empty>;
 
 		using SIMD_TY	= ConditionalType_t<PAD, V_TY, Empty>;
+
+		constexpr static size_t GetSIMDWidth()
+		{
+			return sizeof(SIMD_TY) / sizeof(TY);
+		}
+
+		constexpr static size_t GetSIMD128Blocks()
+		{
+			return PAD ? 2 : 0;
+		}
+
+		constexpr static size_t GetSIMD256Blocks()
+		{
+			return PAD ? 1 : 0;
+		}
 
 		union
 		{
@@ -1231,20 +1319,9 @@ namespace FlexKit
 
 		VectorData() = default;
 
-		constexpr static size_t GetSIMDWidth()
-		{
-			return sizeof(SIMD_TY) / sizeof(TY);
-		}
+		constexpr static bool	simd128Enabled = GetSIMD128Blocks() > 0;
+		constexpr static bool	simd258Enabled = GetSIMD256Blocks() > 0;
 
-		constexpr static size_t GetSIMD128Blocks()
-		{
-			return PAD ? 2 : 0;
-		}
-
-		constexpr static size_t GetSIMD256Blocks()
-		{
-			return PAD ? 1 : 0;
-		}
 
 		auto GetSIMD(size_t idx = 0) const noexcept
 		{
@@ -1304,24 +1381,52 @@ namespace FlexKit
 		{
 			return 0b1000;
 		}
+
+		constexpr void Broadcast(TY x) noexcept
+		{
+			if constexpr (std::is_same_v<TY, float> && simd258Enabled)
+				for (auto& v : vector256)
+					v = simde_mm256_set1_ps(x);
+			else if constexpr (std::is_same_v<TY, double> && simd258Enabled)
+				for (auto& v : vector256)
+					v = simde_mm256_set1_pd(x);
+			else if constexpr (sizeof(x) == 1 && simd258Enabled)
+				for (auto& v : vector256)
+					v = simde_mm256_set1_epi8(x);
+			else if constexpr (sizeof(x) == 2 && simd258Enabled)
+				for (auto& v : vector256)
+					v = simde_mm256_set1_epi16(x);
+			else if constexpr (sizeof(x) == 4 && simd258Enabled)
+				for (auto& v : vector256)
+					v = simde_mm256_set1_epi32(x);
+			else if constexpr (sizeof(x) == 8 && simd258Enabled)
+				for (auto& v : vector256)
+					v = simde_mm256_set1_epi64x(x);
+			else
+				for (auto& v : vector)
+					v = x;
+		}
 	};
 
+#if 1
 	template<typename TY, bool PAD>
 	struct VectorData<TY, 4, PAD>
 	{
-		using V_TY = ConditionalType_t<std::is_same_v<double, TY>, simde__m128d, simde__m128>;
-		using V256_TY =
-			ConditionalType_t<PAD,
-			ConditionalType_t<std::is_same_v<double, TY>, simde__m256d, simde__m128>,
-			Empty>;
+		using V128_TY = ConditionalType_t<std::is_same_v<double, TY>, simde__m128d, simde__m128>;
+		using V256_TY = ConditionalType_t<std::is_same_v<double, TY>, simde__m256d, Empty>;
 
-		using SIMD_TY = ConditionalType_t<PAD, V_TY, Empty>;
+		constexpr static bool simd128Enabled = (PAD || sizeof(TY) * 4 >= 128) && !std::is_same_v<V128_TY, Empty>;
+		constexpr static bool simd256Enabled = (PAD || sizeof(TY) * 4 >= 256) && !std::is_same_v<V256_TY, Empty>;
+
+		using SIMD128_TY = ConditionalType_t<simd128Enabled, V128_TY, Empty>;
+		using SIMD256_TY = ConditionalType_t<simd256Enabled, V256_TY, Empty>;
 
 		union
 		{
 			TY			vector[4];
-			SIMD_TY		m128[sizeof(vector) / sizeof(simde__m128)];
-			V256_TY		m256[1];
+			SIMD128_TY	m128[simd128Enabled ? sizeof(vector) / sizeof(SIMD128_TY) : 1];
+			SIMD256_TY	m256[simd256Enabled ? sizeof(vector) / sizeof(SIMD256_TY) : 1];
+
 			struct {
 				TY x, y, z, w;
 			};
@@ -1335,7 +1440,7 @@ namespace FlexKit
 
 		constexpr static size_t GetSIMDWidth()
 		{
-			return sizeof(SIMD_TY) / sizeof(TY);
+			return sizeof(SIMD128_TY) / sizeof(TY);
 		}
 
 		constexpr static size_t GetSIMD128Blocks()
@@ -1348,22 +1453,22 @@ namespace FlexKit
 			return 1;
 		}
 
-		auto GetSIMD(size_t idx = 0) const noexcept 
+		auto GetSIMD(size_t idx = 0) const noexcept requires(simd128Enabled)
 		{
 			return m128[idx];
 		}
 
-		auto GetSIMD256(size_t idx = 0) const noexcept requires(sizeof(V256_TY) > sizeof(Empty))
+		auto GetSIMD256(size_t idx = 0) const noexcept requires(simd256Enabled)
 		{
 			return m256[idx];
 		}
 
 		auto SetSIMD(const auto& vin, size_t idx = 0) noexcept
 		{
-			if constexpr(std::is_same_v<decltype(vin), const SIMD_TY&>)
+			if constexpr(std::is_same_v<decltype(vin), const SIMD128_TY&>)
 			    m128[idx] = vin;
 
-			if constexpr (std::is_same_v<decltype(vin), const V256_TY&>)
+			if constexpr (std::is_same_v<decltype(vin), const SIMD256_TY&>)
 				m256[idx] = vin;
 		}
 
@@ -1380,8 +1485,33 @@ namespace FlexKit
 		{
 			return 0b0000;
 		}
-	};
 
+		constexpr void Broadcast(TY x) noexcept
+		{
+			if constexpr(std::is_same_v<TY, float> && simd256Enabled)
+			    for (auto& v : m256)
+				    v = simde_mm256_set1_ps(x);
+			else if constexpr (std::is_same_v<TY, double> && simd256Enabled)
+				for (auto& v : m256)
+					v = simde_mm256_set1_pd(x);
+			else if constexpr (sizeof(x) == 1 && simd256Enabled)
+				for (auto& v : m256)
+					v = simde_mm256_set1_epi8(x);
+			else if constexpr (sizeof(x) == 2 && simd256Enabled)
+				for (auto& v : m256)
+					v = simde_mm256_set1_epi16(x);
+			else if constexpr (sizeof(x) == 4 && simd256Enabled)
+				for (auto& v : m256)
+					v = simde_mm256_set1_epi32(x);
+			else if constexpr (sizeof(x) == 8 && simd256Enabled)
+				for (auto& v : m256)
+					v = simde_mm256_set1_epi64x(x);
+			else
+				for (auto& v : vector)
+					v = x;
+		}
+	};
+#endif
 
 	template<unsigned int SIZE, typename TY = float, bool PAD = false>
 	struct Vect : public VectorData<TY, SIZE, PAD>
@@ -1391,6 +1521,7 @@ namespace FlexKit
 		using VectorData<TY, SIZE, PAD>::SetSIMD;
 		using VectorData<TY, SIZE, PAD>::template GetSIMD128Mask;
 		using VectorData<TY, SIZE, PAD>::template GetSIMD128ShuffleMask;
+		using VectorData<TY, SIZE, PAD>::template Broadcast;
 
 		using THISTYPE = Vect<SIZE, TY, PAD>;
 
@@ -1461,33 +1592,7 @@ namespace FlexKit
 
 		constexpr Vect(Scaler_t auto n) noexcept
 		{
-			if (!PAD || std::is_constant_evaluated())
-			{
-				for (size_t i = 0; i < SIZE; i++)
-					vector[i] = n;
-			}
-
-			if constexpr (PAD && std::is_floating_point_v<decltype(n)>)
-			{
-				auto helper_internal = []<int ... ints>(const std::index_sequence<ints...>&, const auto& action) noexcept
-				{
-					(action.template operator() < ints > (), ...);
-				};
-
-				auto helper = [&](const auto& action) noexcept
-					{
-						constexpr size_t end = (SIZE / 4 + (SIZE % 4 == 0 ? 0 : 1));
-						helper_internal(std::make_index_sequence<end>(), action);
-					};
-
-				auto set1 = [&]<uint32_t i>
-				{
-					simde__m128 v = simde_mm_set1_ps(n);
-					SetSIMD(v, i);
-				};
-
-				helper(set1);
-			}
+			Broadcast(n);
 		}
 
 
@@ -1501,33 +1606,20 @@ namespace FlexKit
 		template<typename TY_2, bool RHS_Padded, size_t RHS_size>
 		constexpr Vect(const Vect<RHS_size, TY_2, RHS_Padded>& in) noexcept
 		{
+			Broadcast((TY)0);
+
 			for (size_t I = 0; I < SIZE; ++I)
 				vector[I] = static_cast<TY>(in[I]);
-
-			for (size_t I = RHS_size; I < SIZE; ++I)
-				vector[I] = 0;
-		}
-
-
-		template<Scaler_t TY>
-		constexpr Vect(const std::initializer_list<TY> in) noexcept
-		{
-			for (size_t I = 0; I < SIZE; ++I)
-				vector[I] = static_cast<Type>(in.begin()[I]);
-
-			for (size_t I = in.size(); I < SIZE; ++I)
-				vector[I] = static_cast<Type>(0);
 		}
 
 
 		template<Vector_t TY_V>
 		constexpr Vect(const TY_V in) noexcept
 		{
+			Broadcast((TY)0);
+
 			for (size_t I = 0; I < in.size(); ++I)
 				vector[I] = static_cast<Type>(in[I]);
-
-			for (size_t I = in.size(); I < SIZE; ++I)
-				vector[I] = static_cast<Type>(0);
 		}
 
 
@@ -1540,6 +1632,7 @@ namespace FlexKit
 			constexpr size_t	valueCount = std::tuple_size_v<decltype(tuple)>;
 			const auto			indexes = std::make_integer_sequence<int, valueCount>{};
 
+			Broadcast((TY)0);
 			helper(tuple, indexes);
 		}
 
@@ -3371,7 +3464,7 @@ namespace FlexKit
 
 	inline float3		operator * (const Quaternion P, const float3 V) noexcept
 	{
-		auto v		= -1 * P.XYZ();
+		auto v		= P.XYZ();
 		auto vXV	= v.cross(V);
 		auto ret	= float3(V + (vXV * (2 * P.w)) + (v.cross(vXV) * 2));
 

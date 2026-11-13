@@ -8,6 +8,7 @@ if(DEFINED ANDROID_PLATFORM)
 else()
 endif()
 
+add_subdirectory(Box3D)
 add_subdirectory(AnimationTest)
 add_subdirectory(HairRendering)
 add_subdirectory(MergePathSortTest)

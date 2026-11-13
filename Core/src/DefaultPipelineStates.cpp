@@ -146,7 +146,7 @@ namespace FlexKit
 	/************************************************************************************************/
 
 
-	LoadPipelineStateRes CreateDrawLineStatePSO(IRenderSystem& irs, iAllocator&)
+	LoadPipelineStateRes CreateDrawLineStatePSO(IRenderSystem& irs, iAllocator& allocator)
 	{
 #if 0
 		auto& RS = static_cast<RenderSystem&>(irs);
@@ -191,7 +191,22 @@ namespace FlexKit
 
 		return { PSO, RS.Library(ROOTLIBRARYSIG::RS6CBVs4SRVs) };
 #endif
-		return {};
+		return PipelineBuilder{ irs, allocator }.
+            AddInputLayout(
+				{
+					.inputs = {
+						{ "POSITION",	0, DeviceFormat::R32G32_FLOAT,	 0, 0,EInputClassification::PerVertex, 0 },
+						{ "TEXCOORD",	0, DeviceFormat::R32G32_FLOAT,	 0, 8, EInputClassification::PerVertex, 0 },
+						{ "COLOR",		0, DeviceFormat::R32G32B32_FLOAT, 0, 16, EInputClassification::PerVertex, 0 },
+					},
+					.count = 3 
+				}).
+            AddInputTopology(ETopology::EIT_LINE).
+			AddVertexShader("DrawRect_VS",	"assets\\shaders\\vshader.hlsl").
+			AddPixelShader("DrawRect",		"assets\\shaders\\pshader.hlsl").
+			AddRasterizerState({ .fill = EFillMode::WIREFRAME }).
+			AddRenderTargetState({.targetCount = 1, .targetFormats = {DeviceFormat::R16G16B16A16_FLOAT}}).
+	        Build(irs, allocator);
 	}
 
 
