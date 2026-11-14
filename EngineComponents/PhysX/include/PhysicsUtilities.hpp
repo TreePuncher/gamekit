@@ -1,6 +1,5 @@
 #pragma once
 
-#if 0
 #include "BuildSettings.hpp"
 #include "CameraComponent.hpp"
 #include "Components.hpp"
@@ -14,12 +13,12 @@
 #include "ResourceHandles.hpp"
 #include "Serialization.hpp"
 
-#include <physx/PxPhysicsAPI.h>
-#include <physx/characterkinematic/PxController.h>
-#include <physx/extensions/PxDefaultAllocator.h>
-#include <physx/pvd/PxPvd.h>
-#include <physx/characterkinematic/PxControllerManager.h>
-#include <physx/PxQueryReport.h>
+#include <PxPhysicsAPI.h>
+#include <characterkinematic/PxController.h>
+#include <extensions/PxDefaultAllocator.h>
+#include <pvd/PxPvd.h>
+#include <characterkinematic/PxControllerManager.h>
+#include <PxQueryReport.h>
 
 namespace FlexKit
 {
@@ -1087,4 +1086,3 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 **********************************************************************/
 
-#endif

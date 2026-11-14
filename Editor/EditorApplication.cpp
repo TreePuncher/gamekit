@@ -179,10 +179,12 @@ struct SceneResourceViewer : public IResourceViewer
 /************************************************************************************************/
 
 
+auto memory = CreateEngineMemory();
+
 EditorApplication::EditorApplication(QApplication& IN_qtApp, const EditorOptions& ops) :
 	qtApp				{ IN_qtApp },
 	fkApplication		{
-		CreateEngineMemory(),
+		&memory,
 		{	.GPUdebugMode	= ops.enableAPIDebugging,
 			.GPUValidation	= ops.enableAPIDebugging,
 			.GPUSyncQueues	= ops.enableAPIDebugging, 

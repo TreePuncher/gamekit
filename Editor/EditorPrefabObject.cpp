@@ -4,6 +4,7 @@
 #include "EditorScriptEngine.h"
 #include "EditorSceneEntityComponents.h"
 #include "KeyValueIDs.hpp"
+#include <Transforms.hpp>
 
 
 /************************************************************************************************/

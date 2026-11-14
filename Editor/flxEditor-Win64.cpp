@@ -1,13 +1,10 @@
 #include "PCH.h"
 
 #include "DXRenderWindow.h"
-#include "EditorProject.h"
-#include "EditorConfig.h"
 #include "EditorMainWindow.h"
 #include "EditorApplication.h"
 #include "EditorPlayer.h"
 
-//#define STB_IMAGE_WRITE_IMPLEMENTATION
 #include <stb_image_write.h>
 
 #define TINYGLTF_NO_STB_IMAGE
@@ -15,19 +12,18 @@
 #define TINYGLTF_IMPLEMENTATION
 #include <tiny_gltf.h>
 
-
 int EditorMain(int argc, char* argv[])
 {
 	auto seed = std::chrono::high_resolution_clock::now().time_since_epoch().count();
 	srand(seed);
 
-	auto qtApplication	= std::make_unique<QApplication>( argc, argv );
+	auto qtApplication	= std::make_unique<QApplication>(argc, argv);
 	auto editor			= std::make_unique<EditorApplication>(*qtApplication);
 
 	auto& memory = editor->fkApplication.GetCore().GetBlockMemory();
 	auto ret = qtApplication->exec();
 	editor.reset();
-
+        
 
 	std::cout << "Editor Memory Stats\n";
 	PrintBlockStatus(&memory);

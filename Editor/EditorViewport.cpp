@@ -226,7 +226,7 @@ void EditorVewportTranslationMode::DrawImguI()
 			auto& viewportObject	= selection.viewportObjects.front();
 			auto& gameObject		= viewportObject->gameObject;
 
-			float4x4 initial	= GetWT(gameObject);
+			float4x4 initial	= (float4x4)GetWT(gameObject);
 			float4x4 wt			= initial.Transpose();
 			float4x4 delta		= float4x4::Identity();
 
@@ -290,7 +290,7 @@ void EditorVewportTranslationMode::DrawImguI()
 				}
 				*/
 
-				SetWT(gameObject, wt.Transpose());
+				SetWT(gameObject, (double4x4)wt.Transpose());
 			}
 
 			const std::string text = fmt::format("\nWT\n{}, {}, {}, {}, \n{}, {}, {}, {}, \n{}, {}, {}, {},\n{}, {}, {}, {} ]\n",
@@ -343,7 +343,7 @@ void EditorVewportSelectionMode::mousePressEvent(QMouseEvent* event)
 		const auto cameraOrientation	= FlexKit::GetOrientation(FlexKit::GetCameraNode(viewportCamera));
 
 		const FlexKit::float3 v_dir = cameraOrientation * (Inverse(cameraConstants.Proj) * FlexKit::float4{ ScreenCoord.x, ScreenCoord.y,  1.0f, 1.0f }).xyz().normal();
-		const FlexKit::float3 v_o	= cameraConstants.WPOS.xyz();
+		const FlexKit::float3 v_o	= cameraConstants.CameraPOS.xyz();
 
 		auto results = scene->RayCast(
 			FlexKit::Ray{
@@ -699,7 +699,7 @@ EditorViewport::EditorViewport(EditorRenderer& IN_renderer, SelectionContext& IN
 			ViewportGameObject_ptr obj = scene->CreateObject();
 
 			obj->gameObject.AddView<FlexKit::SceneNodeView>();
-			obj->gameObject.AddView<FlexKit::LightView>(float3{ 1, 1, 1 }, 10, 10);
+			obj->gameObject.AddView<FlexKit::LightView>(float3{ 1, 1, 1 }, 10.0f, 10.0f);
 
 			scene->scene.AddGameObject(*obj, FlexKit::GetSceneNode(*obj));
 
@@ -1160,7 +1160,7 @@ FlexKit::Ray EditorViewport::GetMouseRay() const
 	const auto cameraOrientation	= FlexKit::GetOrientation(FlexKit::GetCameraNode(viewportCamera));
 
 	const FlexKit::float3 v_dir	= cameraOrientation * (Inverse(cameraConstants.Proj) * FlexKit::float4{ ScreenCoord.x, ScreenCoord.y,  1.0f, 1.0f }).xyz().normal();
-	const FlexKit::float3 v_o	= cameraConstants.WPOS.xyz();
+	const FlexKit::float3 v_o	= cameraConstants.CameraPOS.xyz();
 
 	return { .D = v_dir, .O = v_o };
 }
@@ -1453,6 +1453,7 @@ void EditorViewport::Render(FlexKit::UpdateDispatcher& dispatcher, double dT, Fl
 
 		auto drawSceneRes = renderer.worldRender.DrawScene(dispatcher, frameGraph, sceneDesc, targets, FlexKit::SystemAllocator, allocator);
 
+#if 0
 		EditorViewport::DrawSceneOverlay_Desc desc{
 			.brushes		= drawSceneRes.passes.GetData().solid,
 			.lights			= drawSceneRes.pointLights,
@@ -1476,6 +1477,7 @@ void EditorViewport::Render(FlexKit::UpdateDispatcher& dispatcher, double dT, Fl
 			drawSceneRes.animationResources,
 			dT,
 			allocator);
+#endif
 	}
 	else
 		ClearBackBuffer(frameGraph, renderTarget, { 0.25f, 0.25f, 0.25f, 0 });
@@ -1773,7 +1775,7 @@ void EditorViewport::DrawSceneOverlays(UpdateDispatcher& Dispatcher, FrameGraph&
 					} CB_Data {
 						.unused1	= float4{ 0, 0, 0, 1 },
 						.unused2	= float4{ 1, 1, 1, 1 },
-						.transform	= GetWT(node)
+						.transform	= (float4x4)GetWT(node)
 					};
 
 					auto constantBuffer = resources.ReserveCB(256);

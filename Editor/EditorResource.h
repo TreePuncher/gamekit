@@ -181,7 +181,7 @@ namespace FlexKit
 			return true;
 		}
 
-		template<typename TY> requires !DirtyFlagged<TY>
+		template<typename TY> requires(!DirtyFlagged<TY>)
 		static consteval bool HasDirtyFlagFunction()
 		{
 			return false;

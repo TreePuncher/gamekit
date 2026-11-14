@@ -14,7 +14,7 @@
 #include <Windows.h>
 #include <shobjidl.h> 
 
-#include <physx/PxPhysicsAPI.h>
+#include <PxPhysicsAPI.h>
 
 using namespace FlexKit;
 

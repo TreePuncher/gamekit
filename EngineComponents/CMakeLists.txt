@@ -8,6 +8,7 @@ add_subdirectory(OBJLoader)
 
 if(WIN32)
 add_subdirectory(DX12)
+add_subdirectory(PhysX)
 endif(WIN32)
 
 message("${CMAKE_SYSTEM_NAME}")
@@ -20,7 +21,6 @@ endif()
 if(DEFINED ANDROID_PLATFORM)
     add_subdirectory(android)
 else()
-    add_subdirectory(PhysX)
 endif()
 
 add_subdirectory(HighQualityRendering)

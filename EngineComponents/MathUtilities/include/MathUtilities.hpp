@@ -627,6 +627,9 @@ namespace FlexKit
 		using simd128 = ConditionalType_t<simd128Enabled, simd128container, Empty>;
 		using simd256 = ConditionalType_t<simd256Enabled, simd256container, Empty>;
 
+		using SIMD128_TY = simd128;
+		using SIMD256_TY = simd256;
+
 		union
 		{
 			TY				vector[GetElementCount()];
@@ -1137,6 +1140,8 @@ namespace FlexKit
 			};
 		};
 
+		using SIMD128_TY = simde__m128;
+		using SIMD256_TY = simde__m256;
 
 		VectorData() = default;
 
@@ -1197,6 +1202,9 @@ namespace FlexKit
 	template<typename TY, bool PAD>
 	struct VectorData<TY, 2, PAD>
 	{
+		using SIMD128_TY = simde__m128;
+		using SIMD256_TY = simde__m256;
+
 		union
 		{
 			TY vector[PAD ? (16 / (sizeof(TY))): 2];
@@ -1285,7 +1293,9 @@ namespace FlexKit
 	                            ConditionalType_t<std::is_same_v<double, TY>, simde__m256d, simde__m256>, 
 	                            Empty>;
 
-		using SIMD_TY	= ConditionalType_t<PAD, V_TY, Empty>;
+		using SIMD_TY		= ConditionalType_t<PAD, V_TY, Empty>;
+		using SIMD128_TY	= SIMD_TY;
+		using SIMD256_TY	= V256_TY;
 
 		constexpr static size_t GetSIMDWidth()
 		{
@@ -1523,7 +1533,10 @@ namespace FlexKit
 		using VectorData<TY, SIZE, PAD>::template GetSIMD128ShuffleMask;
 		using VectorData<TY, SIZE, PAD>::template Broadcast;
 
-		using THISTYPE = Vect<SIZE, TY, PAD>;
+		using VectorContainer = VectorData<TY, SIZE, PAD>;
+		using SIMD128_TY = VectorData<TY, SIZE, PAD>::SIMD128_TY;
+		using SIMD256_TY = VectorData<TY, SIZE, PAD>::SIMD256_TY;
+		using THISTYPE	= Vect<SIZE, TY, PAD>;
 
 		template<typename TY_tuple, int ... ints>
 		constexpr void helper(const TY_tuple& tuple, const std::integer_sequence<int, ints...>&) noexcept
@@ -1622,6 +1635,8 @@ namespace FlexKit
 				vector[I] = static_cast<Type>(in[I]);
 		}
 
+		Vect(const SIMD128_TY& rhs) requires(!std::is_same_v<SIMD128_TY, Empty>)
+        {}
 
 		template<typename ... TY_ARGS>
 		constexpr Vect(TY_ARGS ... args) noexcept requires(sizeof ... (TY_ARGS) > 1)
@@ -3043,12 +3058,12 @@ namespace FlexKit
 		operator TY* () noexcept { return vector; }
 
 
-		operator simde__m128 () const noexcept requires(std::is_same_v<decltype(GetSIMD()), simde__m128> && PAD)
+		operator simde__m128 () const noexcept requires(std::is_same_v<decltype(GetSIMD()), simde__m128>)
 		{
 			return GetSIMD();
 		}
 
-		operator simde__m128d () const noexcept requires(std::is_same_v<decltype(GetSIMD()), simde__m128d> && PAD)
+		operator simde__m128d () const noexcept requires(std::is_same_v<decltype(GetSIMD()), simde__m128d>)
 		{
 			return GetSIMD();
 		}

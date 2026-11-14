@@ -456,14 +456,13 @@ int PlayerMain(int argc, char* argv[])
 
 		SharedEngineMemory* shared = GetSharedMemory(shm_obj, offset);
 
-		auto* allocator = FlexKit::CreateEngineMemory();
-		EXITSCOPE(ReleaseEngineMemory(allocator));
+		FlexKit::EngineMemory allocators = FlexKit::CreateEngineMemory();
 
 		const CoreOptions options{
 			.GPUdebugMode = false
 		};
 
-		auto app = std::make_unique<FlexKit::FKApplication>(allocator, options);
+		auto app = std::make_unique<FlexKit::FKApplication>(&allocators, options);
 		app->PushState<EditorPlayerState>(shared);
 		shared->PushMessageToEditor(std::make_shared<PlayerReadyMessage>());
 

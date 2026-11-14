@@ -1,5 +1,6 @@
 #pragma once
 
+#include <Assets.hpp>
 #include <filesystem>
 #include <Containers.hpp>
 

@@ -2,11 +2,9 @@
 #include "EditorInspectorView.h"
 #include "EditorSelectedPrefabObject.h"
 #include "ViewportScene.h"
-#include "qtoolbox.h"
-#include <ranges>
+#include <qtoolbox.h>
 #include <qslider.h>
 #include <qcombobox.h>
-#include <QColorDialog>
 #include <qpainter.h>
 #include <qpainterpath.h>
 
@@ -148,7 +146,7 @@ public:
 	QPen	pen;
 	QBrush	brush;
 
-	ColorIconGetColorCallback getColor		= []() -> float4 { return { 1, 1, 1, 1 }; };
+	ColorIconGetColorCallback getColor		= []() -> FlexKit::float4 { return { 1, 1, 1, 1 }; };
 	ColorIconGetClickCallback clickCallback = [](auto) {};
 };
 
@@ -431,7 +429,8 @@ EditorInspectorView::EditorInspectorView(SelectionContext& IN_selectionContext, 
 	outerLayout			{ new QVBoxLayout{} },
 	scrollArea			{ new QScrollArea{} },
 	contentLayout		{ new QVBoxLayout{} },
-	contentWidget		{ new QWidget{} }
+	contentWidget		{ new QWidget{} },
+    timer				{ new QTimer{ this } }
 {
 	AddMenuItems();
 
@@ -802,7 +801,7 @@ void EditorInspectorView::OnUpdate()
 
 /**********************************************************************
 
-Copyright (c) 2021 - 2024 Robert May
+Copyright (c) 2021 - 2026 Robert May
 
 Permission is hereby granted, free of charge, to any person obtaining a
 copy of this software and associated documentation files (the "Software"),

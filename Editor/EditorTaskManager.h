@@ -3,6 +3,7 @@
 #include <string>
 #include <vector>
 #include <cstdlib>
+#include <mutex>
 
 enum class TaskState
 {
@@ -67,7 +68,7 @@ void PostTask(FlexKit::iWork&, EditorTask_ptr);
 
 /**********************************************************************
 
-Copyright (c) 2019-2024 Robert May
+Copyright (c) 2019-2026 Robert May
 
 Permission is hereby granted, free of charge, to any person obtaining a
 copy of this software and associated documentation files (the "Software"),

@@ -120,7 +120,8 @@ struct CSGComponentData
 
 struct CSGComponentEventHandler
 {
-	static void OnCreateView(FlexKit::GameObject& gameObject, FlexKit::ValueMap user_ptr, const std::byte* buffer, const size_t bufferSize, iAllocator* allocator);
+	static CSGComponentData OnCreate(FlexKit::GameObject& gameObject) { return{}; }
+	static void				OnCreateView(FlexKit::GameObject& gameObject, FlexKit::ValueMap user_ptr, const std::byte* buffer, const size_t bufferSize, iAllocator* allocator);
 };
 
 using CSGHandle		= FlexKit::Handle_t<32, CSGComponentID>;

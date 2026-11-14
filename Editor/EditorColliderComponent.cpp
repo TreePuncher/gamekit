@@ -420,7 +420,7 @@ public:
 
 		physx::PxTransform transform;
 		transform.q = physx::PxQuat{ q.x, q.y, q.z, q.w };
-		transform.p = physx::PxVec3{ p.x, p.y, p.z };
+		transform.p = physx::PxVec3{ (float)p.x, (float)p.y, (float)p.z };
 
 		staticBody->actor->setGlobalPose(transform);
 		staticBody.SetUserData(editorData);

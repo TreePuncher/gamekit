@@ -7,6 +7,7 @@
 
 /************************************************************************************************/
 
+using namespace FlexKit;
 
 EditorRenderer::EditorRenderer(FlexKit::GameFramework& IN_framework, FlexKit::FKApplication& IN_application, QApplication& IN_QtApplication) :
 	FrameworkState	{ IN_framework		},
@@ -16,16 +17,14 @@ EditorRenderer::EditorRenderer(FlexKit::GameFramework& IN_framework, FlexKit::FK
 	constantBuffer	{ GetRenderSystem().CreateConstantBuffer(MEGABYTE * 128, false) },
 	textureEngine	{ GetRenderSystem(), GetThreads(), GetAllocator() },
 	worldRender		{ GetRenderSystem(), GetAllocator(), {}, 
-	    PoolSizes { .UAVPoolByteSize = 512 * MEGABYTE, .RTPoolByteSize = 2 * GIGABYTE, .UAVTexturePoolByteSize = 2 * GIGABYTE }},
+	    FlexKit::PoolSizes { .UAVPoolByteSize = 512 * MEGABYTE, .RTPoolByteSize = 2 * GIGABYTE, .UAVTexturePoolByteSize = 2 * GIGABYTE }},
 
-	materialComponent	{ IN_framework.GetRenderSystem(), IN_framework.core.GetBlockMemory(), &textureEngine },
-
-	physX				{ IN_framework.core.Threads, IN_framework.core.GetBlockMemory() },
-	staticBodies		{ physX },
-	rigidBodies			{ physX },
-	characterControllers{ physX, IN_framework.core.GetBlockMemory() },
-
-	csg				{ IN_framework.core.GetBlockMemory() }
+	materialComponent		{ IN_framework.GetRenderSystem(), IN_framework.core.GetBlockMemory(), &textureEngine },
+	physX					{ IN_framework.core.Threads, IN_framework.core.GetBlockMemory() },
+	staticBodies			{ physX },
+	rigidBodies				{ physX },
+	characterControllers	{ physX, IN_framework.core.GetBlockMemory() },
+	csg						{ IN_framework.core.GetBlockMemory() }
 {
 	auto& renderSystem = framework.GetRenderSystem();
 	renderSystem.RegisterPSOLoader(DRAW_TEXTURED_PSO,	CreateTexturedTriStatePSO);

@@ -1,6 +1,6 @@
 /**********************************************************************
 
-Copyright (c) 2015 - 2023 Robert May
+Copyright (c) 2015 - 2026 Robert May
 
 Permission is hereby granted, free of charge, to any person obtaining a
 copy of this software and associated documentation files (the "Software"),
@@ -58,11 +58,6 @@ namespace FlexKit
 		profiler.GetThreadProfiler();
 		InitiateSceneNodeBuffer(memory->blockAllocator);
 
-#ifdef _DEBUG
-		const bool debugMode = true;
-#else
-		const bool debugMode = false;
-#endif
 
 		if (!Initiate(memory, options.GPUdebugMode, options.GPUValidation, options.GPUSyncQueues))
 			throw std::runtime_error{"Failed to initiate core"};

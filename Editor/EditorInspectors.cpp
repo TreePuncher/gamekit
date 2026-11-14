@@ -67,7 +67,7 @@ void TransformEditorComponent::Inspect(ComponentViewPanelContext& panelCtx, Flex
 			sceneNodeView.SetOrientation({ 0, 0, 0, 1 });
 			sceneNodeView.SetPosition({ 0, 0, 0 });
 			sceneNodeView.SetScale({ 1, 1, 1 });
-			sceneNodeView.SetWT(FlexKit::float4x4::Identity());
+			sceneNodeView.SetWT(FlexKit::double4x4::Identity());
 		});
 	panelCtx.Pop();
 

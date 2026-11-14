@@ -65,10 +65,10 @@ bool Intersects(const float2 A_0, const float2 A_1, const float2 B_0, const floa
 
 bool Intersects(const Triangle& A, const Triangle& B) noexcept
 {
-	const auto A_n = A.Normal();
-	const auto A_p = A.TriPoint();
-	const auto B_n = B.Normal();
-	const auto B_p = B.TriPoint();
+	const float3 A_n = A.Normal();
+	const float3 A_p = A.TriPoint();
+	const float3 B_n = B.Normal();
+	const float3 B_p = B.TriPoint();
 
 	bool infront = false;
 	bool behind = false;
@@ -107,7 +107,7 @@ bool Intersects(const Triangle& A, const Triangle& B) noexcept
 
 	if (M_a < 0.00001f || M_b < 0.00001f)
 	{   // Coplanar
-		const float3 n{ FlexKit::SSE_ABS(A_n) };
+		const float3 n{ FlexKit::SSE_ABS(A_n.GetSIMD()) };
 		int i0, i1;
 
 		if (n[0] > n[1])
@@ -1992,7 +1992,7 @@ void CSGComponentEventHandler::OnCreateView(GameObject& gameObject, ValueMap val
 	Blob blob{ (const char*)buffer, bufferSize };
 	LoadBlobArchiveContext archive(blob);
 
-	auto& csgView = !gameObject.hasView(CSGComponentID) ? gameObject.AddView<CSGView>() : static_cast<CSGView&>(*gameObject.GetView(CSGComponentID));
+	auto& csgView = !gameObject.hasView(CSGComponentID) ? gameObject.AddView<CSGView>(CSGComponentData{}) : static_cast<CSGView&>(*gameObject.GetView(CSGComponentID));
 
 	EditorComponentCSG csgComponent;
 	archive& csgComponent;

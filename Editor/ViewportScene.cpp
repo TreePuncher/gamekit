@@ -1,10 +1,10 @@
 #include "PCH.h"
-#include "CSGComponent.h"
 #include "EditorSceneEntityComponents.h"
 #include "ViewportScene.h"
 
 #include <AnimationComponents.hpp>
-
+#include <TriMeshResource.hpp>
+#include <PhysicsUtilities.hpp>
 
 /************************************************************************************************/
 
@@ -506,7 +506,7 @@ void ViewportScene::Update()
 
 /**********************************************************************
 
-Copyright (c) 2022 Robert May
+Copyright (c) 2022 - 2026 Robert May
 
 Permission is hereby granted, free of charge, to any person obtaining a
 copy of this software and associated documentation files (the "Software"),

@@ -3,6 +3,7 @@
 #include "EditorMeshResource.hpp"
 #include <qcombobox.h>
 #include <ranges>
+#include <RenderSystemInterface.hpp>
 
 using std::views::iota;//
 using std::views::zip;//
@@ -201,17 +202,17 @@ void EditorMeshResourceViewer::UpdateAttributes()
 		switch (formatE)
 		{
 			break;
-		case VERTEXBUFFER_FORMAT::R8:
+		case FlexKit::VERTEXBUFFER_FORMAT::R8:
 			typeWidget->setCurrentIndex(0);
 			break;
-		case VERTEXBUFFER_FORMAT::R8G8B8:
+		case FlexKit::VERTEXBUFFER_FORMAT::R8G8B8:
 			typeWidget->setCurrentIndex(1);
 			break;
-		case VERTEXBUFFER_FORMAT::R8G8B8A8:
+		case FlexKit::VERTEXBUFFER_FORMAT::R8G8B8A8:
 			typeWidget->setCurrentIndex(2);
 			break;
-		case VERTEXBUFFER_FORMAT::R16:
-			if(typeE == VERTEXBUFFER_TYPE::INDEX)
+		case FlexKit::VERTEXBUFFER_FORMAT::R16:
+			if(typeE == FlexKit::VERTEXBUFFER_TYPE::INDEX)
 				typeWidget->setCurrentIndex(14);
 			else
 				typeWidget->setCurrentIndex(5);

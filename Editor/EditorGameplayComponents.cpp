@@ -1,10 +1,12 @@
+#include "ComponentBlobs.hpp"
 #include "EditorGameplayComponents.hpp"
 #include "EditorInspectorView.h"
 #include "EditorResourcePickerDialog.h"
 #include "EditorSceneEntityComponents.h"
+#include "EditorSelectObjectDialog.h"
 #include "ViewportScene.h"
 
-#include "EditorSelectObjectDialog.h"
+#include <TriggerComponent.hpp>
 #include <TriggerSlotIDs.hpp>
 #include <fmt/format.h>
 #include <qlabel.h>
@@ -25,7 +27,7 @@ FlexKit::Blob PortalEntityComponent::GetBlob()
 void PortalComponentEventHandler::OnCreateView(FlexKit::GameObject& gameObject, FlexKit::ValueMap user_ptr, const std::byte* buffer, const size_t bufferSize, iAllocator* allocator)
 {
 	auto& triggers		= gameObject.AddView<FlexKit::TriggerView>();
-	auto& portalView	= gameObject.AddView<EditorPortalView>();
+	auto& portalView	= gameObject.AddView<EditorPortalView>(PortalComponentData{});
 
 	triggers->CreateTrigger(FlexKit::ActivateTrigger);
 	triggers->CreateSlot(FlexKit::PortalSlot,

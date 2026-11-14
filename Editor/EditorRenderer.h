@@ -11,10 +11,8 @@
 #include <GameFramework.hpp>
 #include <Materials.hpp>
 #include <PhysicsUtilities.hpp>
-#include <Scene.hpp>
-#include <TriggerComponent.hpp>
 #include <WorldRender.hpp>
-#include <TextureStreaming/TextureStreamingUtilities.hpp>
+#include <TextureStreamingUtilities.hpp>
 
 class QWidget;
 class SharedEngineMemory;

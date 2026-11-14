@@ -157,6 +157,7 @@ namespace FlexKit
 
 
 	EngineMemory CreateEngineMemory();
+	void ReleaseEngineMemory(EngineMemory* Memory);
 
 	void PushCmdArg(EngineCore* Engine, const char* arg);
 

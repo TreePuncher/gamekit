@@ -163,7 +163,7 @@ private:
 	void timerEvent(QTimerEvent*) override;
 	void OnUpdate();
 
-	QTimer*					timer = nullptr; //new QTimer{ this };
+	QTimer*					timer = nullptr;
 	QMenuBar*				menu;
 
 	SelectionContext&		selectionContext;

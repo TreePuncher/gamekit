@@ -41,7 +41,6 @@ DXRenderWindow::DXRenderWindow(IRenderSystem& renderSystem, QWidget *parent) :
 
 DXRenderWindow::~DXRenderWindow()
 {
-	renderWindow->Release();
 	Release();
 }
 
@@ -51,7 +50,10 @@ DXRenderWindow::~DXRenderWindow()
 
 void DXRenderWindow::Release()
 {
-	renderWindow->Release();
+	if (renderWindow)
+	    renderWindow->Release();
+	
+    renderWindow = nullptr;
 }
 
 

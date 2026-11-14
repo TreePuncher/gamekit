@@ -8,6 +8,7 @@
 #include <Components.hpp>
 #include <print>
 #include <scn/scan.h>
+#include <fmt/format.h>
 
 
 using namespace FlexKit;
@@ -94,13 +95,16 @@ public:
 			});
 	}
 
+
 	FlexKit::ComponentID	ComponentID()	const noexcept { return componentID; }
 	const std::string&		ComponentName()	const noexcept { return name; }
+
 
 	ComponentViewBase*	Construct(GameObject& gameObject, ComponentConstructionContext& scene, bool constructRemot)
 	{
 		return runtimeComponent.AddComponentView(gameObject);
 	}
+
 
 	bool Constructable() const noexcept
 	{
@@ -115,6 +119,7 @@ public:
 
 		editorComponent.componentData = runtimeComponent.blob;
 	}
+
 
 	void Inspect(ComponentViewPanelContext& layout, GameObject& gameObject, ComponentViewBase& component, bool remoteObject)
 	{
@@ -263,6 +268,7 @@ public:
 			AddComponent(*this);
 		}
 
+
 		RuntimeComponentView* AddComponentView(FlexKit::GameObject& GO)
 		{
 			auto view = new RuntimeComponentView(definition);
@@ -273,11 +279,13 @@ public:
 			return view;
 		}
 
+
 		void AddComponentView(FlexKit::GameObject& GO, FlexKit::ValueMap user_ptr, const std::byte* buffer, const size_t bufferSize, iAllocator* allocator)
 		{
 			auto view = new RuntimeComponentView(definition);
-			view->blob.resize(FlexKit::Max(bufferSize, definition->byteSize));
-			memcpy(view->blob.data(), buffer, bufferSize);
+		
+			
+		    memcpy(view->blob.data(), buffer, bufferSize);
 
 			GO.AddView(view);
 
@@ -292,6 +300,7 @@ public:
 
 			delete static_cast<RuntimeComponentView*>(_ptr);
 		}
+
 
 		std::vector<RuntimeComponentView*>	elements;
 		BasicComponentReflection*			definition;
@@ -476,10 +485,11 @@ extern "C"
 		return {};
 	}
 
-	//std::filesystem::remove(sourceFile);
+	if (std::filesystem::exists(sourceFile))
+	    std::filesystem::remove(sourceFile);
 
-	auto moduleDir				= project_ptr->projectDirectory.string() + std::format(R"(\modules\{}.dll)", typeID);
-	auto moduleHNDL				= LoadLibraryA(moduleDir.c_str());
+	auto moduleDir		= project_ptr->projectDirectory.string() + std::format(R"(\modules\{}.dll)", typeID);
+	auto moduleHNDL		= LoadLibraryA(moduleDir.c_str());
 
 	if(moduleHNDL)
 	{

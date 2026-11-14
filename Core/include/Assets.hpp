@@ -5,7 +5,6 @@
 #include "Containers.hpp"
 #include "MemoryUtilities.hpp"
 #include "Fonts.hpp"
-#include "ResourceHandles.hpp"
 #include "TextureUtilities.hpp"
 #include "Intersection.hpp"
 
@@ -21,7 +20,6 @@ namespace FlexKit
 {
 	static const size_t ID_LENGTH = 64;
 
-	struct TriMesh;
 	struct TriMesh;
 	struct TextureSet;
 

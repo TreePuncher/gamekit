@@ -25,7 +25,7 @@ struct StringIDEditorComponent final : public IEditorComponent
 
 	FlexKit::ComponentViewBase* Construct(FlexKit::GameObject& gameObject, ComponentConstructionContext& ctx, bool remote)
 	{
-		return &gameObject.AddView<FlexKit::StringIDView>(nullptr, 0);
+		return &gameObject.AddView<FlexKit::StringIDView>(nullptr, 0uz);
 	}
 
 

@@ -296,8 +296,8 @@ namespace FlexKit
 
 		for (auto&& [t, b, n] : zip(tangentBuffer, bitangentBuffer, normals))
 		{
-			const auto rejected = Rejection(t, n).normal();
-			const auto dp = t.cross(b).dot(n);
+			const float3 rejected = Rejection(t, n).normal();
+			const float dp = t.cross(b).dot(n);
 
 			t = rejected * (dp > 0.0f ? 1.0f : -1.0f);
 		}
@@ -367,53 +367,15 @@ namespace FlexKit
 		std::vector<LODLevel>		lodLevels;
 		std::vector<std::string>	morphTargetNames;
 
+		using XYZ	= Vect<3, float, false>;
+		using UV	= Vect<2, float, false>;
+		static_assert(sizeof(XYZ) == 12);
+		static_assert(sizeof(UV) == 8);
+
 		for(auto sourceMesh : lodSources)
 		{
 			auto&	primitives = sourceMesh->primitives;
 			auto	meshTokens = FlexKit::MeshUtilityFunctions::TokenList{ SystemAllocator };
-
-			struct XYZ {
-				float x;
-				float y;
-				float z;
-
-				XYZ() = default;
-
-				XYZ(const float IN_x, const float IN_y, const float IN_z)
-				{
-					x = IN_x;
-					y = IN_y;
-					z = IN_z;
-				}
-
-				XYZ(const float3& xyz)
-				{
-					x = xyz.x;
-					y = xyz.y;
-					z = xyz.z;
-				}
-
-				XYZ& operator = (const float3& xyz)
-				{
-					x = xyz.x;
-					y = xyz.y;
-					z = xyz.z;
-
-					return *this;
-				}
-
-				XYZ Inverse() const noexcept { return XYZ{ -x, -y, -z }; }
-
-				operator float3 () const { return { x, y, z }; }
-			};
-
-			struct UV {
-				float x;
-				float y;
-
-				operator float2 () const { return { x, y };		}
-				operator float3 () const { return { x, y, 0 };	}
-			};
 
 
 			LODLevel lod;
@@ -597,20 +559,21 @@ namespace FlexKit
 					std::span<float4>	morphTangentSpan;// = tangentbuffer != nullptr ? std::span<XYZ>{ (XYZ*)normalBuffer, normalElementCount } : std::span<XYZ>{};
 
 					const auto& positionAcessor		= model.accessors[position->second];
-					const auto& positionView			= model.bufferViews[positionAcessor.bufferView];
+					const auto& positionView		= model.bufferViews[positionAcessor.bufferView];
 					const auto* positionBuffer		= model.buffers[positionView.buffer].data.data() + positionView.byteOffset;
 
-					const auto& normalAcessor			= model.accessors[normal->second];
+					const auto& normalAcessor		= model.accessors[normal->second];
 					const auto& normalView			= model.bufferViews[normalAcessor.bufferView];
-					const auto* normalBuffer			= model.buffers[normalView.buffer].data.data() + normalView.byteOffset;
+					const auto* normalBuffer		= model.buffers[normalView.buffer].data.data() + normalView.byteOffset;
 
-					const auto positionStride			= positionView.byteStride == 0 ? GetComponentSizeInBytes(positionAcessor.componentType) * GetNumComponentsInType(positionAcessor.type) : positionView.byteStride;
+					const auto positionStride		= positionView.byteStride == 0 ? GetComponentSizeInBytes(positionAcessor.componentType) * GetNumComponentsInType(positionAcessor.type) : positionView.byteStride;
 					const auto positionElementCount	= positionView.byteLength / positionStride;
-					morphPointSpan				= { (XYZ*)positionBuffer, positionElementCount };;
+					morphPointSpan					= { (XYZ*)positionBuffer, positionElementCount };;
 
 					const auto normalStride			= normalView.byteStride == 0 ? GetComponentSizeInBytes(normalAcessor.componentType) * GetNumComponentsInType(normalAcessor.type) : normalView.byteStride;
-					const auto normalElementCount		= normalView.byteLength / normalStride;
-					morphNormalSpan				= { (XYZ*)normalBuffer, normalElementCount };
+
+					const auto normalElementCount	= normalView.byteLength / normalStride;
+					morphNormalSpan					= { (XYZ*)normalBuffer, normalElementCount };
 
 					if (tangent != morphChannels.end())
 					{

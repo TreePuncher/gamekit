@@ -284,7 +284,7 @@ namespace FlexKit
 			if (componentSize > sizeof(buffer))
 				_ptr = &allocator.allocate<TY>(gameObject, std::forward<TY_ARGS>(args)...);
 			else
-				new(buffer) TY(gameObject, std::forward<TY_ARGS>(args)...);
+				new(buffer) TY{ gameObject, std::forward<TY_ARGS>(args)... };
 		}
 
 		void Place(ComponentViewBase* IN_view)
@@ -737,20 +737,19 @@ namespace FlexKit
 	class BasicComponent_t : public Component<BasicComponent_t<TY, TY_Handle, ID, TY_EventHandler>, ID>
 	{
 	public:
-		using ThisType		= BasicComponent_t<TY, TY_Handle, ID, TY_EventHandler>;
-		using EventHandler	= TY_EventHandler;
-
+		using ThisType = BasicComponent_t<TY, TY_Handle, ID, TY_EventHandler>;
+		using EventHandler = TY_EventHandler;
 
 
 		template<typename ... TY_args>
 		BasicComponent_t(iAllocator* allocator, TY_args&&... args) :
-			eventHandler	{ std::forward<TY_args>(args)... },
-			elements		{  allocator },
-			handles			{  allocator } {}
+			eventHandler{ std::forward<TY_args>(args)... },
+			elements	{ allocator },
+			handles		{ allocator } {}
 
 		BasicComponent_t(iAllocator* allocator) :
-			elements		{  allocator },
-			handles			{  allocator } {}
+			elements	{ allocator },
+			handles		{ allocator } {}
 
 		virtual ~BasicComponent_t() override
 		{
@@ -766,10 +765,19 @@ namespace FlexKit
 		using View = BasicComponentView_t<BasicComponent_t<TY, TY_Handle, ID, TY_EventHandler>>;
 
 
-		TY_Handle Create(GameObject& gameObject, const TY& initial)
+		TY_Handle Create(GameObject& gameObject) requires(std::is_constructible_v<TY> && !ComponentVoidCreator<TY_EventHandler>)
 		{
 			auto handle		= handles.GetNewHandle();
-			handles[handle] = (index_t)elements.push_back({ handle, eventHandler.OnCreate(gameObject, initial) });
+			handles[handle] = (index_t)elements.emplace_back(handle, TY{});
+
+			return handle;
+		}
+
+
+		TY_Handle Create(GameObject& gameObject, const TY& initial) 
+		{
+			auto handle		= handles.GetNewHandle();
+			handles[handle] = (index_t)elements.push_back({ handle, initial });
 
 			return handle;
 		}
@@ -778,7 +786,7 @@ namespace FlexKit
 		TY_Handle Create(GameObject& gameObject, TY&& initial)
 		{
 			auto handle = handles.GetNewHandle();
-			handles[handle] = (index_t)elements.emplace_back(handle, std::move(eventHandler.OnCreate(gameObject, initial)));
+			handles[handle] = (index_t)elements.emplace_back(handle, std::forward<TY>(initial));
 
 			return handle;
 		}

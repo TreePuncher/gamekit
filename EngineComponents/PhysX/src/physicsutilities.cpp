@@ -8,9 +8,9 @@
 #include "TriggerSlotIDs.hpp"
 
 #include <any>
-#include <physx/PxPhysicsAPI.h>
-#include <physx/extensions/PxExtensionsAPI.h>
-#include <physx/cooking/PxCooking.h>
+#include <PxPhysicsAPI.h>
+#include <extensions/PxExtensionsAPI.h>
+#include <cooking/PxCooking.h>
 #include <fmt/printf.h>
 
 
@@ -126,8 +126,6 @@ namespace FlexKit
 		foundation = PxCreateFoundation(PX_PHYSICS_VERSION, gDefaultAllocatorCallback, gDefaultErrorCallback);
 		if (!foundation)
 			FK_ASSERT(0); // Failed to init
-
-		PxCudaContextManagerDesc cudaDesc;
 
 		cudaContextmanager = nullptr; // PxCreateCudaContextManager(*foundation, cudaDesc);
 
@@ -326,7 +324,7 @@ namespace FlexKit
 	public:
 		virtual ~BlobStream() { }
 
-		uint32_t write(const void* src, uint32_t count) override
+		uint64_t write(const void* src, uint64_t count) override
 		{
 			blob += Blob{ (char*)src, count };
 
@@ -379,12 +377,12 @@ namespace FlexKit
 		BlobInputStream(const Blob& IN_blob) : blob{ IN_blob } {}
 		virtual ~BlobInputStream() {}
 
-		uint32_t getLength() const
+		uint64_t getLength() const
 		{
-			return (uint32_t)blob.size();
+			return blob.size();
 		}
 
-		uint32_t read(void* dest, uint32_t count) override
+		uint64_t read(void* dest, uint64_t count) override
 		{
 			memcpy(dest, blob.buffer.data() + offset, count);
 			offset += count;
@@ -392,12 +390,12 @@ namespace FlexKit
 			return count;
 		}
 
-		void seek(uint32_t newOffset) override
+		void seek(uint64_t newOffset) override
 		{
 			offset = newOffset;
 		}
 
-		uint32_t tell() const override
+		uint64_t tell() const override
 		{
 			return (uint32_t)offset;
 		}

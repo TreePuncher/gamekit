@@ -490,9 +490,9 @@ namespace FlexKit
 		res = scriptEngine->RegisterObjectMethod("JointPose", "void SetPosition(float3& in)",				asFUNCTION(JointPoseSetPosition),       asCALL_CDECL_OBJFIRST); FK_ASSERT(res > 0);
 		res = scriptEngine->RegisterObjectMethod("JointPose", "void SetScale(float)",						asFUNCTION(JointPoseSetScale),          asCALL_CDECL_OBJFIRST); FK_ASSERT(res > 0);
 
-		res = scriptEngine->RegisterObjectMethod("JointPose", "Quaternion	GetOrientation()",          asFUNCTION(JointPoseGetOrientation),    asCALL_CDECL_OBJFIRST); FK_ASSERT(res > 0);
-		res = scriptEngine->RegisterObjectMethod("JointPose", "float3		GetPosition()",             asFUNCTION(JointPoseGetPosition),       asCALL_CDECL_OBJFIRST); FK_ASSERT(res > 0);
-		res = scriptEngine->RegisterObjectMethod("JointPose", "float		GetScale()",                asFUNCTION(JointPoseGetScale),          asCALL_CDECL_OBJFIRST); FK_ASSERT(res > 0);
+		res = scriptEngine->RegisterObjectMethod("JointPose", "Quaternion	GetOrientation()",				asFUNCTION(JointPoseGetOrientation),    asCALL_CDECL_OBJFIRST); FK_ASSERT(res > 0);
+		res = scriptEngine->RegisterObjectMethod("JointPose", "float3		GetPosition()",					asFUNCTION(JointPoseGetPosition),       asCALL_CDECL_OBJFIRST); FK_ASSERT(res > 0);
+		res = scriptEngine->RegisterObjectMethod("JointPose", "float		GetScale()",					asFUNCTION(JointPoseGetScale),          asCALL_CDECL_OBJFIRST); FK_ASSERT(res > 0);
 
 
 		/************************************************************************************************/
@@ -858,18 +858,18 @@ namespace FlexKit
 		res = scriptEngine->RegisterObjectMethod("float3", "float3 opMul(const float3)",			asMETHODPR(float3, operator *, (const float3&) const noexcept, float3),	asCALL_THISCALL);		FK_ASSERT(res > 0);
 		res = scriptEngine->RegisterObjectMethod("float3", "float3 opDiv(const float3)",			asMETHODPR(float3, operator *, (const float3&) const noexcept, float3),	asCALL_THISCALL);		FK_ASSERT(res > 0);
 
-		res = scriptEngine->RegisterObjectMethod("float3", "float3& opAddAssign(const float3&)",	asMETHODPR(float3, operator +=, (const float3&) noexcept,	float3&),	asCALL_THISCALL);		FK_ASSERT(res > 0);
-		res = scriptEngine->RegisterObjectMethod("float3", "float3& opAddAssign(float)",			asFUNCTION(float3_opAddAssignScaler), asCALL_CDECL_OBJFIRST);									FK_ASSERT(res > 0);
+		res = scriptEngine->RegisterObjectMethod("float3", "float3 &opAddAssign(const float3& in)",	asMETHODPR(float3, operator +=, (const float3&) noexcept,	float3&),	asCALL_THISCALL);		FK_ASSERT(res > 0);
+		res = scriptEngine->RegisterObjectMethod("float3", "float3 &opAddAssign(float)",			asFUNCTION(float3_opAddAssignScaler), asCALL_CDECL_OBJFIRST);									FK_ASSERT(res > 0);
 
 		res = scriptEngine->RegisterObjectMethod("float3", "float3& opSubAssign(const float3)",		asMETHODPR(float3, operator -=, (const float3&) noexcept,	float3&), asCALL_THISCALL);			FK_ASSERT(res > 0);
 		res = scriptEngine->RegisterObjectMethod("float3", "float3& opSubAssign(float)",			asMETHODPR(float3, operator -=, (const float) noexcept,		float3&), asCALL_THISCALL);			FK_ASSERT(res > 0);
-		res = scriptEngine->RegisterObjectMethod("float3", "float3& opMulAssign(const float3&)",	asMETHODPR(float3, operator *=, (const float) noexcept,		float3&), asCALL_THISCALL);			FK_ASSERT(res > 0);
+		res = scriptEngine->RegisterObjectMethod("float3", "float3& opMulAssign(const float3& in)",	asMETHODPR(float3, operator *=, (const float) noexcept,		float3&), asCALL_THISCALL);			FK_ASSERT(res > 0);
 		res = scriptEngine->RegisterObjectMethod("float3", "float3& opMulAssign(float)",			asMETHODPR(float3, operator *=, (const float) noexcept,		float3&), asCALL_THISCALL);			FK_ASSERT(res > 0);
-		res = scriptEngine->RegisterObjectMethod("float3", "float3& opDivAssign(const float3&)",	asFUNCTION(float3_opDivAssignVector), asCALL_CDECL_OBJFIRST);									FK_ASSERT(res > 0);
+		res = scriptEngine->RegisterObjectMethod("float3", "float3& opDivAssign(const float3& in)",	asFUNCTION(float3_opDivAssignVector), asCALL_CDECL_OBJFIRST);									FK_ASSERT(res > 0);
 		res = scriptEngine->RegisterObjectMethod("float3", "float3& opDivAssign(float)",			asFUNCTION(float3_opDivAssignScaler), asCALL_CDECL_OBJFIRST);									FK_ASSERT(res > 0);
 
-		res = scriptEngine->RegisterObjectMethod("float3", "float3	Cross(float3&)",			asMETHOD(float3, Cross),	asCALL_THISCALL);														FK_ASSERT(res > 0);
-		res = scriptEngine->RegisterObjectMethod("float3", "float	Dot(float3&)",				asFUNCTION(float3_dot),		asCALL_CDECL_OBJFIRST);													FK_ASSERT(res > 0);
+		res = scriptEngine->RegisterObjectMethod("float3", "float3	Cross(float3& in)",			asMETHOD(float3, Cross),	asCALL_THISCALL);														FK_ASSERT(res > 0);
+		res = scriptEngine->RegisterObjectMethod("float3", "float	Dot(float3& in)",			asFUNCTION(float3_dot),		asCALL_CDECL_OBJFIRST);													FK_ASSERT(res > 0);
 
 		res = scriptEngine->RegisterObjectMethod("float3", "float	Magnitude()",			asMETHOD(float3, Magnitude),	asCALL_THISCALL);														FK_ASSERT(res > 0);
 		res = scriptEngine->RegisterObjectMethod("float3", "float	MagnitudeSq()",			asMETHOD(float3, MagnitudeSq),	asCALL_THISCALL);														FK_ASSERT(res > 0);
@@ -1174,7 +1174,7 @@ namespace FlexKit
 
 /**********************************************************************
 
-Copyright (c) 2015 - 2022 Robert May
+Copyright (c) 2015 - 2026 Robert May
 
 Permission is hereby granted, free of charge, to any person obtaining a
 copy of this software and associated documentation files (the "Software"),
