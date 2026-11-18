@@ -14,87 +14,48 @@ if(WIN32)
 	find_package(pxr CONFIG REQUIRED)
 	find_package(Qt6 REQUIRED COMPONENTS Core Widgets GUI)
 	find_package(boost_process CONFIG REQUIRED)
+	find_package(boost_json CONFIG REQUIRED)
+
+	set(CMAKE_AUTOUIC_SEARCH_PATHS ui)
 
 	qt_standard_project_setup()
 
-	file (GLOB CPP_FILES "*.h")
+	file (GLOB CPP_FILES "src/*.cpp")
+	file (GLOB HPP_FILES "include/*.hpp")
 	file (GLOB resources_FILES "EditorResources/*")
-
-	qt_add_executable(editor
-		CSGComponent.cpp
-		CSGRendering.cpp
-		DXRenderWindow.cpp
-		EditorAnimationResource.cpp
-		EditorAnimatorComponent.cpp
-		EditorApplication.cpp
-		EditorCodeEditor.cpp
-		EditorColliderComponent.cpp
-		EditorComponentTable.cpp
-		EditorGameplayComponents.cpp
-		EditorInspectors.cpp
-		EditorInspectorView.cpp
-		EditorMainWindow.cpp
-		EditorMeshResource.cpp
-		EditorMeshResourceViewer.cpp
-		EditorOperators.cpp
-		EditorOutliner.cpp
-		EditorOutputWindow.cpp
-		EditorPlayer.cpp
-		EditorPrefabEditor.cpp
-		EditorPrefabInputTab.cpp
-		EditorPrefabObject.cpp
-		EditorPrefabRenderer.cpp
-		EditorProject.cpp
-		EditorRenderer.cpp
-		EditorResourcePickerDialog.cpp
-		EditorSceneEntityComponents.cpp
-		EditorSceneResource.cpp
-		EditorScriptEngine.cpp
-		EditorSelectedPrefabObject.cpp
-		EditorSelectObjectDialog.cpp
-		EditorTaskList.cpp
-		EditorTaskManager.cpp
-		EditorTextureImporter.cpp
-		EditorTextureResources.cpp
-		EditorTextureViewer.cpp
-		EditorUndoRedo.cpp
-		EditorUSDImport.cpp
-		EditorViewport.cpp
-		ExtraTu.cpp
-		FBXResourceUtilities.cpp
-		FlexKitResourceCompiler.cpp
-		flxEditor-Win64.cpp
-		gltfImport.cpp
-		MaterialResource.cpp
-		MetaData.cpp
-		ModelViewerWidget.cpp
-		PCH.cpp
-		ResourceBrowserWidget.cpp
-		ResourceUtilities.cpp
-		SharedEngineMemory.cpp
-		TaskManager.cpp
-		TTFontLoader.cpp
-		ViewportScene.cpp
-		${CPP_FILES})
 
 	set(CMAKE_AUTOMOC ON)
 	set(CMAKE_AUTOUIC ON)
 	set(CMAKE_AUTORCC ON)
 
-	target_include_directories(editor PRIVATE ${PROJECT_SOURCE_DIR})
+	qt_add_executable(editor
+		${CPP_FILES}
+	)
+
+	target_sources(
+		editor
+		PUBLIC
+		FILE_SET editor_headers
+		TYPE HEADERS
+		FILES
+		${HPP_FILES}
+	)
+
 	target_include_directories(editor PRIVATE "${FLEX_ROOT}/ThirdParty/cmp/include")
 	target_include_directories(editor PRIVATE $<BUILD_INTERFACE:${AUTOGEN_INCLUDE_DIR}>)
+	target_include_directories(editor PRIVATE ./include)
 
 	target_link_libraries(editor PRIVATE flex Qt::Core Qt::Widgets Qt::Gui)
 	target_link_libraries(editor PRIVATE EditorReflection)
 	target_link_libraries(editor PRIVATE ar arch gf js tf kind pcp plug sdf tf ts usd usdProc vt work sdr)
 	target_link_libraries(editor PRIVATE Boost::process)
 	target_link_libraries(editor PRIVATE dxBackend AngelScriptComponents PhysxComponent HighQualityRenderingComponent TextureStreaming)
+	target_link_libraries(editor PRIVATE Boost::json)
 
 	#set_target_properties(editor PROPERTIES UNITY_BUILD ON)
+	#set_target_properties(editor PROPERTIES WIN32_EXECUTABLE ON)
 	target_compile_definitions(editor PUBLIC UNICODE)
     target_compile_options(editor PUBLIC /UTF-8 /bigobj)
-	#set_target_properties(editor PROPERTIES WIN32_EXECUTABLE ON)
 
 	if(${CMAKE_BUILD_TYPE} STREQUAL "Debug")
 		target_link_libraries(editor PRIVATE ${FLEX_ROOT}/ThirdParty/cmp/lib/bin/x64/CMP_Core_MDd.lib)

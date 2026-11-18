@@ -8,7 +8,7 @@ set(FLEX_ROOT ${PROJECT_SOURCE_DIR} CACHE STRING "FLEX ROOT")
 
 option(BuildExamples "Build Examples" ON)
 option(BuildExperiments "Build Experiments" ON)
-option(BuildEditor "Build Editor" ON)
+option(BuildEditor "Build Editor" OFF)
 option(BuildTools "Build Tools" ON)
 option(BuildTests "Build Tests" ON)
 

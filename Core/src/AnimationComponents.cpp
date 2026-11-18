@@ -2,6 +2,7 @@
 #include "AnimationComponents.hpp"
 #include "CameraComponent.hpp"
 #include "ComponentBlobs.hpp"
+#include "Scene.hpp"
 
 
 namespace FlexKit
@@ -55,6 +56,7 @@ namespace FlexKit
 	void SkeletonView::Release()
 	{
 		GetComponent().Release(handle);
+		handle = InvalidHandle;
 	}
 
 

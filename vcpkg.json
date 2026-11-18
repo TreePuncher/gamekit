@@ -11,6 +11,7 @@
             "version>=": "2.38.0"
         },
         "boost-interprocess",
+        "boost-json",
         "boost-regex",
         {
             "name": "boost-process",
@@ -66,6 +67,7 @@
         "rmlui",
         "scnlib",
         "simde",
+        "simdjson",
         "sfml",
         "spirv-cross",
         "stb",

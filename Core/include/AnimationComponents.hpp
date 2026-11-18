@@ -1,12 +1,10 @@
 #pragma once
-
 #include "AnimationUtilities.hpp"
 #include "AnimationRuntimeUtilities.hpp"
 
 #include "Components.hpp"
 #include "MemoryUtilities.hpp"
 #include "RuntimeComponentIDs.hpp"
-#include "Scene.hpp"
 #include "Transforms.hpp"
 #include "ScriptingRuntime.hpp"
 

@@ -52,12 +52,6 @@ list(FILTER PHYSX_INCLUDES EXCLUDE REGEX "PxGpu.")
 
 message(STATUS ${PHYSX_ROOT_DIR})
 message(STATUS ${PHYSX_BUILD_DIR})
-#message(STATUS ${PHYSX_SRC})
-message(STATUS ${PHYSX_INCLUDES})
-
-foreach(elem IN LISTS PHYSX_SRC)
-    message("${elem}")
-endforeach()
 
 add_library(PhysxComponent
     "src/PhysicsDebugVis.cpp"
@@ -99,11 +93,6 @@ target_include_directories(PhysxComponent
 target_link_libraries(PhysxComponent 
     PUBLIC 
     flex
-    #PhysXExtensions_static_64
-    #PhysX_static_64
-    #PhysXPvdSDK_static_64
-    #PhysXCommon_static_64
-    #PhysXFoundation_static_64
 )
 
 install(TARGETS PhysxComponent FILE_SET physxcomponent_headers)

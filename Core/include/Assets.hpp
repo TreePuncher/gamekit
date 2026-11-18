@@ -1,6 +1,4 @@
-#ifndef RESOURCES_H
-#define RESOURCES_H
-
+#pragma once
 #include "BuildSettings.hpp"
 #include "Containers.hpp"
 #include "MemoryUtilities.hpp"
@@ -644,12 +642,10 @@ namespace FlexKit
 
 }	/************************************************************************************************/
 
-#endif // include guard
-
 
 /**********************************************************************
 
-Copyright (c) 2014-2023 Robert May
+Copyright (c) 2014-2026 Robert May
 
 Permission is hereby granted, free of charge, to any person obtaining a
 copy of this software and associated documentation files (the "Software"),
