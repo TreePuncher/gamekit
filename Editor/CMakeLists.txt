@@ -84,4 +84,10 @@ if(WIN32)
 		TARGET editor POST_BUILD
 		COMMAND ${CMAKE_COMMAND} -E copy_directory ${PROJECT_SOURCE_DIR}/Resources $<TARGET_FILE_DIR:editor>/Resources
 		COMMAND Qt6::windeployqt ARGS $<TARGET_FILE:editor>)
-endif()
+
+	if(NOT EXISTS ${PROJECT_BINARY_DIR}/assets)
+		file(MAKE_DIRECTORY ${PROJECT_BINARY_DIR}/assets)
+	endif()
+
+	file(COPY "${FLEX_ROOT}/shaders" DESTINATION ${PROJECT_BINARY_DIR}/assets)
+	endif()

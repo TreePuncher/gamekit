@@ -517,13 +517,13 @@ EditorTask_ptr EditorProject::ReconfigureCMake() const
 
 				std::string line;
 				while (pipe_stream_out && std::getline(pipe_stream_out, line))
-					FK_LOG_ERROR(line.c_str());
+					FK_LOG_INFO(line.c_str());
 
 				projectNeedsCMakeRebuild = false;
 			}
 			catch (const bp::process_error& error)
 			{
-				FK_LOG_ERROR("EditorProject::ReconfigureCMake: %s", error.what());
+				FK_LOG_INFO("EditorProject::ReconfigureCMake: %s", error.what());
 			}
 
 			projectConfigureInProgress = false;

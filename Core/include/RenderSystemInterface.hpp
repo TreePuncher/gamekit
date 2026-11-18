@@ -8,8 +8,6 @@
 #include <variant>
 #include <cstdint>
 
-#include "../../out/build/x64-debug/_deps/scn-src/src/scn/impl.h"
-
 namespace FlexKit
 {
 	struct iAllocator;

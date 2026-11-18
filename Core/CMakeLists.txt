@@ -169,8 +169,6 @@ if(WIN32)
     #find_package(directx-headers CONFIG REQUIRED)
     #find_package(directx12-agility CONFIG REQUIRED)
 
-    message(${SIMDE_INCLUDE_DIRS})
-
     ADD_LIBRARY(ZLIB-NG SHARED IMPORTED)
     SET_PROPERTY(TARGET ZLIB-NG PROPERTY IMPORTED_IMPLIB    ${CMAKE_BINARY_DIR}/vcpkg_installed/x64-windows/lib/zlib-ng.lib)
     SET_PROPERTY(TARGET ZLIB-NG PROPERTY IMPORTED_LOCATION  ${CMAKE_BINARY_DIR}/vcpkg_installed/x64-windows/bin/zlib-ng2.dll)
@@ -220,6 +218,8 @@ function(Flex_LinkAssets TARGET)
     if(WIN32)
         file(TO_NATIVE_PATH ${FLEX_ROOT}/assets SOURCEPATH)
         file(TO_NATIVE_PATH ${PROJECT_BINARY_DIR}/assets TARGETPATH)
+
+        target_compile_definitions(flex PUBLIC WIN32=1)
 
     #    add_custom_command(TARGET ${TARGET} POST_BUILD
     #        COMMAND mklink /j ${TARGETPATH} ${SOURCEPATH} || echo ""

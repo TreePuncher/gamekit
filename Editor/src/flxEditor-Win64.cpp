@@ -4,32 +4,39 @@
 #include "EditorMainWindow.hpp"
 #include "EditorApplication.hpp"
 #include "EditorPlayer.hpp"
-
-#include <stb_image_write.h>
-
-#define TINYGLTF_NO_STB_IMAGE
-#define TINYGLTF_NO_STB_IMAGE_WRITE
-#define TINYGLTF_IMPLEMENTATION
-#include <tiny_gltf.h>
+#include <print>
 
 int EditorMain(int argc, char* argv[])
 {
-	auto seed = std::chrono::high_resolution_clock::now().time_since_epoch().count();
-	srand(seed);
+	try
+	{
+	    auto seed = std::chrono::high_resolution_clock::now().time_since_epoch().count();
+	    srand(seed);
 
-	auto qtApplication	= std::make_unique<QApplication>(argc, argv);
-	auto editor			= std::make_unique<EditorApplication>(*qtApplication);
+	    auto qtApplication	= std::make_unique<QApplication>(argc, argv);
+	    auto editor			= std::make_unique<EditorApplication>(*qtApplication);
 
-	auto& memory = editor->fkApplication.GetCore().GetBlockMemory();
-	auto ret = qtApplication->exec();
-	editor.reset();
-        
-#ifdef _DEBUG
-	std::cout << "Editor Memory Stats\n";
-	PrintBlockStatus(&memory);
-#endif
+	    auto& memory = editor->fkApplication.GetCore().GetBlockMemory();
+	    auto ret = qtApplication->exec();
+	    editor.reset();
 
-	return ret;
+    #ifdef _DEBUG
+		    std::print("Editor Memory Stats\n");
+		    PrintBlockStatus(&memory);
+    #endif
+			return ret;
+	}
+	catch (std::runtime_error exception)
+	{
+		FK_LOG_ERROR(exception.what());
+		return -1;
+	}
+	catch (...)
+	{
+		FK_LOG_ERROR("Unknown exception thrown!");
+		return -3;
+	}
+	return -2;
 }
 
 enum class ApplicationMode
