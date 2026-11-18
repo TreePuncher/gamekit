@@ -6,11 +6,11 @@ list(PREPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_LIST_DIR}/cmake")
 
 set(FLEX_ROOT ${PROJECT_SOURCE_DIR} CACHE STRING "FLEX ROOT")
 
-option(BuildExamples "Build Examples" ON)
-option(BuildExperiments "Build Experiments" ON)
+option(BuildExamples "Build Examples" OFF)
+option(BuildExperiments "Build Experiments" OFF)
 option(BuildEditor "Build Editor" OFF)
 option(BuildTools "Build Tools" ON)
-option(BuildTests "Build Tests" ON)
+option(BuildTests "Build Tests" OFF)
 
 add_subdirectory(Core)
 add_subdirectory(Components)
