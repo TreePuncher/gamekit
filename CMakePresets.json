@@ -83,8 +83,7 @@
                 "VCPKG_TARGET_TRIPLET": "x64-linux",
                 "VCPKG_INSTALL_OPTIONS": "--allow-unsupported",
                 "VCPKG_OVERLAY_TRIPLETS": "${sourceDir}/triplets",
-                "CMAKE_TOOLCHAIN_FILE": "~/repos/vcpkg/scripts/buildsystems/vcpkg.cmake",
-                "VCPKG_INSTALL_OPTIONS": "--allow-unsupported"
+                "CMAKE_TOOLCHAIN_FILE": "~/repos/vcpkg/scripts/buildsystems/vcpkg.cmake"
             },
             "condition": {
                 "type": "equals",

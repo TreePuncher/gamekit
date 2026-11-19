@@ -8,11 +8,11 @@ add_library(dxBackend
 	"src/dxBackend.cpp"
 	"src/dxPipelineBuilder.cpp"
 	"src/dxContext.cpp"
-    	"src/dxDescriptorSet.cpp"
+	"src/dxDescriptorSet.cpp"
 	"src/dxRenderSystem.cpp"
-    	"src/dxUpload.cpp"
+    "src/dxUpload.cpp"
 	"src/dxPipelineState.cpp"
-    	"src/dxVertexBufferSet.cpp"
+    "src/dxVertexBufferSet.cpp"
 	"src/Win32Graphics.cpp"
 )
 
@@ -31,7 +31,7 @@ target_sources(
         BASE_DIRS "src/"
         FILES
         "src/DDSUtilities.hpp"
-	"src/dxPipelineBuilder.hpp"
+		"src/dxPipelineBuilder.hpp"
         "src/dxContext.hpp"
         "src/dxDescriptorSet.hpp"
         "src/dxIndirectLayout.hpp"
@@ -52,8 +52,8 @@ target_sources(
 #message(${D3DCORE_DLL})
 #message(${DXIL_DLL})
 
-#add_library(DXIL MODULE IMPORTED)
-#SET_PROPERTY(TARGET DXIL PROPERTY IMPORTED_LOCATION     ${DXIL_DLL})
+#add_library(DXIL UNKNOWN IMPORTED)
+#SET_PROPERTY(TARGET DXIL PROPERTY IMPORTED_IMPLIB ${DXIL_DLL})
 
 target_link_libraries(dxBackend PRIVATE flex BackendShared shaderpreprocessor)
 
@@ -62,9 +62,9 @@ target_link_libraries(dxBackend PRIVATE flex BackendShared shaderpreprocessor)
 #INSTALL(IMPORTED_RUNTIME_ARTIFACTS DX3DCore DESTINATION runtime)
 
 set(WINPIX_LOCATION "${FLEX_ROOT}/ThirdParty/pix/bin/x64/")
-ADD_LIBRARY(WINPIX UNKNOWN IMPORTED)
-SET_PROPERTY(TARGET WINPIX PROPERTY IMPORTED_IMPLIB     ${WINPIX_LOCATION}/WinPixEventRuntime.lib)
-SET_PROPERTY(TARGET WINPIX PROPERTY IMPORTED_LOCATION   ${WINPIX_LOCATION}/WinPixEventRuntime.dll)
+ADD_LIBRARY(WINPIX MODULE IMPORTED)
+SET_PROPERTY(TARGET WINPIX PROPERTY IMPORTED_IMPLIB     ${WINPIX_LOCATION}/WinPixEventRuntime.dll)
+SET_PROPERTY(TARGET WINPIX PROPERTY IMPORTED_LOCATION   ${WINPIX_LOCATION}/WinPixEventRuntime.lib)
 
 target_include_directories(dxBackend PUBLIC ${FLEX_ROOT}/ThirdParty/pix/Include/WinPixEventRuntime)    
 target_link_libraries(dxBackend PUBLIC WINPIX)

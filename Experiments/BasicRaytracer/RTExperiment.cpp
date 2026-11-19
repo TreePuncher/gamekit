@@ -240,7 +240,7 @@ ForwardPassData& RTExperimentState::ForwardPass(FrameGraph& frameGraph, Resource
 
 			for (auto& brushDraw : brushes)
 			{
-				ctx.SetGraphicsConstantValue(0, 1, &constants0);
+				ctx.SetGraphicsConstantValue(1, &constants0);
 
 				for (auto& mesh : brushDraw.brush->meshes)
 				{
@@ -641,7 +641,7 @@ TracePassData& RTExperimentState::PathTracePass(FrameGraph& frameGraph, GatherPa
 			rayDesc.Depth	= 1;
 
 			auto constants = GetCameraConstants(activeCamera);
-			float3 pos = constants.WPOS.Slice<0, 3>();
+			const float3 pos = constants.CameraPOS;
 
 			ctx.DiscardResource(resources.GetResource(data.traceBuffer));
 			ctx.ClearUAVTextureFloat(resources.GetResource(data.traceBuffer));
@@ -666,7 +666,7 @@ TracePassData& RTExperimentState::PathTracePass(FrameGraph& frameGraph, GatherPa
 
 			dxCtx.FlushBarriers();
 			dxCtx.SetComputeRootSignature(globalInterface);
-			dxCtx.SetComputeConstantValue(0, 20, &viewportPoints);
+			dxCtx.SetComputeConstantValue(20, &viewportPoints);
 			dxCtx.SetComputeDescriptorSet(0, set);
 			
 		    dxCtx.DeviceContext->DispatchRays(&rayDesc);

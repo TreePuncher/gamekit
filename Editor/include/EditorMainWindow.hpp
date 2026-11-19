@@ -180,6 +180,11 @@ private:
 	QMenu*				importMenu	= nullptr;
 	QMenu*				exportMenu	= nullptr;
 	QMenu*				gadgetMenu	= nullptr;
+
+	QDockWidget* top = nullptr;
+	QDockWidget* left = nullptr;
+	QDockWidget* right = nullptr;
+	QDockWidget* bottom = nullptr;
 };
 
 

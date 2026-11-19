@@ -1,4 +1,4 @@
-#include "PCH.hpp",
+#include "PCH.hpp"
 #include "angelscript.h"
 #include "EditorApplication.hpp"
 #include "EditorColliderComponent.hpp"
@@ -7,7 +7,6 @@
 #include "EditorTextureResources.hpp"
 #include "EditorTextureImporter.hpp"
 #include "EditorTaskManager.hpp"
-
 #include "EditorGLTFImport.hpp"
 #include "EditorUSDImport.hpp"
 #include "EditorInspectors.hpp"
@@ -17,7 +16,6 @@
 #include <QKeySequence>
 #include <TextureUtilities.hpp>
 #include <dxBackend.hpp>
-#include <qstyle.h>
 #include <QStyleFactory>
 
 

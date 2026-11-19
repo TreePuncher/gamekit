@@ -93,7 +93,6 @@ QTextEdit* EditorMainWindow::AddTextView()
 	textDocklet->show();
 
 	addDockWidget(Qt::RightDockWidgetArea, textDocklet);
-
 	return textEditor;
 }
 
@@ -110,7 +109,7 @@ void EditorMainWindow::AddEditorView()
 	docklet->setWidget(textEditor);
 	docklet->show();
 
-	addDockWidget(Qt::RightDockWidgetArea, docklet);
+	addDockWidget(Qt::RightDockWidgetArea, docklet, Qt::Orientation::Vertical);
 }
 
 
@@ -128,7 +127,7 @@ void EditorMainWindow::AddOutputView()
 	
 	output->SetInputSource([&]() -> const std::string& { return scriptEngine.GetTextBuffer(); }, 0);
 
-	addDockWidget(Qt::RightDockWidgetArea, docklet);
+	addDockWidget(Qt::RightDockWidgetArea, docklet, Qt::Orientation::Vertical);
 }
 
 
@@ -280,15 +279,20 @@ DXRenderWindow* EditorMainWindow::AddViewPort()
 	viewPortWidget->ResizeEventHandler =
 		[&](DXRenderWindow* renderWindow)
 		{
+			// TODO: Finish this
 			//renderer.DrawRenderWindow(renderWindow);
 		};
 
 	auto docklet = new QDockWidget{};
 	docklet->setWidget(viewPortWidget);
-	docklet->setFeatures(docklet->features() | QDockWidget::DockWidgetFeature::DockWidgetVerticalTitleBar);
+	docklet->setFeatures(docklet->features());
 	docklet->show();
 
-	addDockWidget(Qt::RightDockWidgetArea, docklet, Qt::Orientation::Vertical);
+	addDockWidget(Qt::RightDockWidgetArea, docklet);
+	if (right != nullptr)
+		tabifyDockWidget(right, docklet);
+
+	right = docklet;
 
 	return viewPortWidget;
 }
@@ -303,13 +307,16 @@ ResourceBrowserWidget* EditorMainWindow::AddResourceList()
 	auto resourceBrowser	= new ResourceBrowserWidget(project, renderer, this);
 
 	resourceBrowser->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Ignored);
-
 	docklet->setWindowTitle("Resource List");
 	docklet->setWidget(resourceBrowser);
-	docklet->setFeatures(docklet->features() | QDockWidget::DockWidgetFeature::DockWidgetVerticalTitleBar);
+	docklet->setFeatures(docklet->features());
 	docklet->show();
 
-	addDockWidget(Qt::LeftDockWidgetArea, docklet, Qt::Orientation::Vertical);
+	addDockWidget(Qt::LeftDockWidgetArea, docklet);
+	if (left != nullptr)
+		tabifyDockWidget(left, docklet);
+
+	left = docklet;
 
 	return resourceBrowser;
 }
@@ -320,15 +327,18 @@ ResourceBrowserWidget* EditorMainWindow::AddResourceList()
 
 void EditorMainWindow::AddSceneOutliner()
 {
-	auto docklet    = new QDockWidget{ this };
 	auto outliner   = new SceneOutliner{ Get3DView(), this};
-
+	auto docklet	= new QDockWidget{ this };
 	docklet->setWindowTitle("Outliner");
 	docklet->setWidget(outliner);
-	docklet->setFeatures(docklet->features() | QDockWidget::DockWidgetFeature::DockWidgetVerticalTitleBar);
+	docklet->setFeatures(docklet->features());
 	docklet->show();
 
-	addDockWidget(Qt::LeftDockWidgetArea, docklet, Qt::Orientation::Vertical);
+	addDockWidget(Qt::LeftDockWidgetArea, docklet);
+	if (left != nullptr)
+		tabifyDockWidget(left, docklet);
+
+	left = docklet;
 }
 
 
@@ -342,10 +352,14 @@ void EditorMainWindow::AddTaskManager()
 
 	docklet->setWindowTitle("Task Manager");
 	docklet->setWidget(taskList);
-	docklet->setFeatures(docklet->features() | QDockWidget::DockWidgetFeature::DockWidgetVerticalTitleBar);
+	docklet->setFeatures(docklet->features());
 	docklet->show();
 
-	addDockWidget(Qt::LeftDockWidgetArea, docklet, Qt::Orientation::Vertical);
+	addDockWidget(Qt::LeftDockWidgetArea, docklet);
+	if (right != nullptr)
+		tabifyDockWidget(right, docklet);
+
+	right = docklet;
 }
 
 
@@ -361,7 +375,7 @@ void EditorMainWindow::AddModelViewer()
 
 	docklet->setWindowTitle("Model Viewer");
 	docklet->setWidget(modelViewer);
-	docklet->setFeatures(docklet->features() | QDockWidget::DockWidgetFeature::DockWidgetVerticalTitleBar);
+	docklet->setFeatures(docklet->features());
 	docklet->setFloating(true);
 	docklet->show();
 }
@@ -377,7 +391,7 @@ TextureViewer* EditorMainWindow::AddTextureViewer(FlexKit::TextureResource* res)
 
 	docklet->setWidget(textureViewer);
 	docklet->setWindowTitle("TextureViewer");
-	docklet->setFeatures(docklet->features() | QDockWidget::DockWidgetFeature::DockWidgetVerticalTitleBar);
+	docklet->setFeatures(docklet->features());
 	docklet->setFloating(true);
 	docklet->show();
 	
@@ -390,15 +404,17 @@ TextureViewer* EditorMainWindow::AddTextureViewer(FlexKit::TextureResource* res)
 
 void EditorMainWindow::AddInspector()
 {
-	auto docklet    = new QDockWidget{ this };
+	auto docklet   = new QDockWidget{ this };
 	auto inspector  = new EditorInspectorView{ selectionContext, this };
-
 	docklet->setWidget(inspector);
 	docklet->setWindowTitle("Inspector");
-	docklet->setFeatures(docklet->features() | QDockWidget::DockWidgetFeature::DockWidgetVerticalTitleBar);
 	docklet->show();
 
-	addDockWidget(Qt::RightDockWidgetArea, docklet, Qt::Orientation::Vertical);
+	addDockWidget(Qt::RightDockWidgetArea, docklet);
+	if (right != nullptr)
+		tabifyDockWidget(right, docklet);
+
+	right = docklet;
 }
 
 
