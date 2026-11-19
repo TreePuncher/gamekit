@@ -12,10 +12,9 @@ add_subdirectory(PhysX)
 endif(WIN32)
 
 message("${CMAKE_SYSTEM_NAME}")
-if(${CMAKE_SYSTEM_NAME} EQUAL "android")
-else()
-    message("Enabling Vulkan")
-    add_subdirectory(vk)
+
+if(VKENABLED)
+add_subdirectory(vk)
 endif()
 
 if(DEFINED ANDROID_PLATFORM)

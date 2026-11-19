@@ -11,6 +11,7 @@ option(BuildExperiments "Build Experiments" OFF)
 option(BuildEditor "Build Editor" OFF)
 option(BuildTools "Build Tools" ON)
 option(BuildTests "Build Tests" OFF)
+option(VKENABLED "Enabled Vulkan) OFF)
 
 add_subdirectory(Core)
 add_subdirectory(Components)
