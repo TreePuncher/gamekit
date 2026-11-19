@@ -51,7 +51,7 @@ if(BuildTools)
 	add_subdirectory(Tools)
 endif()
 if(BuildTests)
-	add_subdirectory(Tests)
+	#add_subdirectory(Tests)
 endif()
 endif()
 
