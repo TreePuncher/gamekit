@@ -312,6 +312,9 @@ void EditorProject::AddScene(EditorScene_ptr scene)
 
 ProjectResource_ptr EditorProject::AddResource(FlexKit::Resource_ptr resource)
 {
+	if (resource == nullptr)
+		return nullptr;
+
 	std::unique_lock sl{ m };
 
 	auto projectResource = std::make_shared<ProjectResource>(resource);

@@ -107,16 +107,18 @@ namespace FlexKit
 	inline std::string&	GetProjectResourceDir()							{ return projectResourceDir; }
 	inline void			SetProjectResourceDir(const std::string& dir)	{ projectResourceDir = dir; }
 
+	bool BlobExists(const std::string& objectID);
+
 
 	/************************************************************************************************/
 
 
 	struct IResourceSource : public FlexKit::SerializableInterface<GetTypeGUID(IResourceSource)>
 	{
-		virtual ~IResourceSource() {}
+		virtual ~IResourceSource() = default;
 
-		virtual Resource_ptr	LoadResource() = 0;
-		virtual std::time_t		GetTime() const { return 0; }
+		virtual std::uint64_t	GetTimeStamp() const { return (std::uint64_t)0xffffffffffffffff; }
+		virtual void			NotifyOnChange(std::function<void (FlexKit::IResourceSource&)>) noexcept {}
 	};
 
 
@@ -289,7 +291,7 @@ namespace FlexKit
 
 /**********************************************************************
 
-Copyright (c) 2022 Robert May
+Copyright (c) 2022-2026 Robert May
 
 Permission is hereby granted, free of charge, to any person obtaining a
 copy of this software and associated documentation files (the "Software"),

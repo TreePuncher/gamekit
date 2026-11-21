@@ -10,6 +10,7 @@
 #include <TextureUtilities.hpp>
 #include <vector>
 
+#include <fmt/format.h>
 
 namespace FlexKit
 {   /************************************************************************************************/
@@ -189,7 +190,7 @@ namespace FlexKit
 		bool					IsStale() const
 		{
 			if (source)
-				return !(source->GetTime() != time);
+				return !(source->GetTimeStamp() > time);
 			else
 				return false;
 		}

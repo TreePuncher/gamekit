@@ -214,7 +214,6 @@ namespace FlexKit
 		template<class Archive>
 		void Serialize(Archive& ar)
 		{
-			ar& translationTable;
 			ar& pointLights;
 			ar& nodes;
 			ar& entities;
@@ -225,7 +224,6 @@ namespace FlexKit
 		}
 
 
-		IDTranslationTable				translationTable;
 		std::vector<ScenePointLight>	pointLights;
 		std::vector<SceneNode>			nodes;
 		std::vector<SceneEntity>		entities;
@@ -262,7 +260,7 @@ namespace FlexKit
 
 /**********************************************************************
 
-Copyright (c) 2015 - 2022 Robert May
+Copyright (c) 2015 - 2026 Robert May
 
 Permission is hereby granted, free of charge, to any person obtaining a
 copy of this software and associated documentation files (the "Software"),

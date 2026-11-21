@@ -418,7 +418,7 @@ EditorCodeEditor::EditorCodeEditor(EditorProject& IN_project, EditorScriptEngine
 
             currentResource = std::make_shared<ScriptResource>();
 
-            project.AddResource(FlexKit::Resource_ptr{ currentResource });
+            //project.AddResource(FlexKit::EditorResource_ptr{ currentResource });
         });
 
     auto selectResource = fileMenu->addAction("Select Resource");

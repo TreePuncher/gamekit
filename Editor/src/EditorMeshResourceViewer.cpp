@@ -44,10 +44,9 @@ EditorMeshResourceViewer::EditorMeshResourceViewer(FlexKit::Resource_ptr IN_reso
 
 void EditorMeshResourceViewer::Apply()
 {
-	auto	mesh_ptr = std::static_pointer_cast<FlexKit::MeshResource>(resource);
+	auto mesh_ptr = std::static_pointer_cast<FlexKit::EditorMeshResource>(resource);
 
 	mesh_ptr->MarkDirty();
-	mesh_ptr->Save();
 
 	delete docklet;
 	delete this;
@@ -59,8 +58,7 @@ void EditorMeshResourceViewer::Apply()
 
 void EditorMeshResourceViewer::Cancel()
 {
-	auto	mesh_ptr = std::static_pointer_cast<FlexKit::MeshResource>(resource);
-	mesh_ptr->Unload();
+	auto	mesh_ptr = std::static_pointer_cast<FlexKit::EditorMeshResource>(resource);
 
 	delete docklet;
 	delete this;
@@ -72,7 +70,7 @@ void EditorMeshResourceViewer::Cancel()
 
 void EditorMeshResourceViewer::UpdateUI()
 {
-	auto mesh_ptr	= std::static_pointer_cast<FlexKit::MeshResource>(resource);
+	auto mesh_ptr	= std::static_pointer_cast<FlexKit::EditorMeshResource>(resource);
 	auto& meshData	= mesh_ptr->Object();
 	auto table		= ui.LODTable;
 
@@ -98,7 +96,7 @@ void EditorMeshResourceViewer::UpdateUI()
 
 void EditorMeshResourceViewer::UpdateSubMeshUI()
 {
-	auto mesh_ptr	= std::static_pointer_cast<FlexKit::MeshResource>(resource);
+	auto mesh_ptr	= std::static_pointer_cast<FlexKit::EditorMeshResource>(resource);
 	auto& meshData	= mesh_ptr->Object();
 	auto table		= ui.subMeshTable;
 
@@ -182,7 +180,7 @@ auto CreateAttributeUsageWidget()
 
 void EditorMeshResourceViewer::UpdateAttributes()
 {
-	auto mesh_ptr	= std::static_pointer_cast<FlexKit::MeshResource>(resource);
+	auto mesh_ptr	= std::static_pointer_cast<FlexKit::EditorMeshResource>(resource);
 	auto& meshData	= mesh_ptr->Object();
 	auto table		= ui.attributesTable;
 
@@ -266,7 +264,7 @@ void EditorMeshResourceViewer::ItemChanged(QTableWidgetItem* item)
 		if (row == -1)
 			return;
 
-		auto mesh_ptr	= std::static_pointer_cast<FlexKit::MeshResource>(resource);
+		auto mesh_ptr	= std::static_pointer_cast<FlexKit::EditorMeshResource>(resource);
 		auto& meshData	= mesh_ptr->Object();
 		auto& subMeshes	= meshData.LODs[row].submeshes;
 

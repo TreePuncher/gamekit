@@ -12,9 +12,10 @@
 #include "EditorResourceBrowserWidget.hpp"
 
 
-
 /************************************************************************************************/
 
+
+using namespace std;
 
 ResourceBrowserWidget::ResourceBrowserWidget(EditorProject& IN_project, EditorRenderer& IN_renderer, QWidget *parent) :
 	QWidget		{ parent },
@@ -50,12 +51,12 @@ ResourceBrowserWidget::ResourceBrowserWidget(EditorProject& IN_project, EditorRe
 	createScene->connect(createScene, &QAction::triggered,
 		[&]
 		{
-			auto scene			= std::make_shared<FlexKit::SceneResource>();
+			FlexKit::SceneResource_ptr scene = std::make_shared<FlexKit::SceneResource>();
 			auto editorScene	= std::make_shared<EditorScene>(scene);
 
 			scene->ID			= "NewScene";
 			editorScene->name	= "NewScene";
-			
+
 			IN_project.AddScene(editorScene);
 			IN_project.AddResource(std::static_pointer_cast<FlexKit::iResource>(scene));
 		});
@@ -213,7 +214,7 @@ void ResourceBrowserWidget::RemoveSelectedItems()
 /************************************************************************************************/
 
 
-void ResourceBrowserWidget::resizeEvent(QResizeEvent* evt) 
+void ResourceBrowserWidget::resizeEvent(QResizeEvent* evt)
 {
 	QWidget::resizeEvent(evt);
 

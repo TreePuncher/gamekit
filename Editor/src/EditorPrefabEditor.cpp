@@ -314,7 +314,7 @@ void EditorPrefabEditor::CreateAnimatedPrefab(ProjectResource* meshProjRes, Proj
 	localSelection->gameObject.Release();
 
 	// Load Tri Mesh
-	auto meshResource	= std::static_pointer_cast<FlexKit::MeshResource>(meshProjRes->resource);
+	auto meshResource	= std::static_pointer_cast<FlexKit::EditorMeshResource>(meshProjRes->resource);
 	auto mesh			= renderer.LoadMesh(*meshResource);
 	auto& gameObject	= localSelection->gameObject;
 
@@ -454,7 +454,7 @@ void EditorPrefabEditor::Load(ProjectResource* projectObj)
 		ProjectResource_ptr		FindSceneResource(uint64_t assetID) { return project.FindProjectResource(assetID); }
 		FlexKit::TriMeshHandle	LoadTriMeshResource (ProjectResource_ptr resource)
 		{
-			auto meshResource = std::static_pointer_cast<FlexKit::MeshResource>(resource->resource);
+			auto meshResource = std::static_pointer_cast<FlexKit::EditorMeshResource>(resource->resource);
 			return renderer.LoadMesh(*meshResource);
 		}
 

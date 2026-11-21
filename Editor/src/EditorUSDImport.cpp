@@ -19,11 +19,14 @@
 #include <pxr/usd/usdgeom/xform.h>
 #include <pxr/base/plug/plugin.h>
 #include <pxr/usd/usdgeom/primvar.h>
+#include <pxr/usd/usdgeom/primvarsAPI.h>
 #include <pxr/usd/usdSkel/skeleton.h>
 
 #include <print>
 #include <tuple>
 
+#include "EditorProject.hpp"
+#include "EditorMeshResource.hpp"
 #include "EditorSceneEntityComponents.hpp"
 #include "EditorSceneResource.hpp"
 
@@ -38,9 +41,21 @@
 #include "ui_EditorImportSceneDialog.h"
 #include <QtWidgets/QComboBox.h>
 
+#include "EditorMeshResource.hpp"
+#include "EditorMeshResourceViewer.hpp"
+#include "EditorResourcePickerDialog.hpp"
+
 
 /************************************************************************************************/
 
+
+enum class EImportAction : uint32_t {
+	Import,
+	Update,
+	Ignore
+};
+
+/************************************************************************************************/
 
 
 template <> struct fmt::formatter<FlexKit::float4x4> {
@@ -120,28 +135,26 @@ PrimitiveParserInterface_* GetPrimitiveParser(const std::string& name)
 struct USDParseContext
 {
 	USDParseContext(
-		FlexKit::SceneObject&	IN_scene,
+		EditorProject&			IN_project,
+		const std::string&		IN_filePath,
 		FlexKit::ThreadManager&	IN_threads) :
-			scene		{ IN_scene },
+			project		{ IN_project },
 			threads		{ IN_threads },
-			pendingWork	{ IN_threads }{}
+			pendingWork	{ IN_threads },
+			filePath	{ IN_filePath } {}
 
-	FlexKit::SceneObject&	scene;
+	std::vector<FlexKit::SceneObject> scenes;
 	FlexKit::ThreadManager& threads;
 	FlexKit::WorkBarrier	pendingWork;
-
-	enum class ETask
-	{
-		Import,
-		Update,
-		Skip
-	};
+	EditorProject&			project;
+	std::string				filePath;
 
 	struct ResourceImportTask
 	{
-		std::string path;
-		ETask		task;
+		std::string		path;
+		EImportAction	task;
 	};
+
 	std::vector<ResourceImportTask> modelsToImport;
 
 	bool enableLoadingMeshes = true;
@@ -150,10 +163,9 @@ struct USDParseContext
 	{
 		if (enableLoadingMeshes)
 		{
-			modelsToImport.emplace_back(path, ETask::Import);
+			modelsToImport.emplace_back(path, EImportAction::Import);
 		}
 	}
-
 
 	void AddTask(std::function<void (FlexKit::iAllocator& allocator)> task)
 	{
@@ -167,35 +179,171 @@ struct USDParseContext
 /************************************************************************************************/
 
 
+struct USDMeshSource : public FlexKit::Serializable<USDMeshSource, FlexKit::IMeshResourceSource, GetCRCGUID(USDMeshSource)>
+{
+	virtual ~USDMeshSource() {}
+
+	[[nodiscard]] virtual uint64_t GetTimeStamp() const override
+	{
+		return 0;
+	}
+
+	virtual void NotifyOnChange(std::function<void (FlexKit::IResourceSource&)> fn) noexcept override
+	{
+	}
+
+	[[nodiscard]] virtual std::vector<FlexKit::MeshDesc> GetLODS() const noexcept
+	{
+		if (auto usdStage = pxr::UsdStage::Open(sourceUSDFile); usdStage)
+		{
+			std::print("Loading Geom Primitive{}\n", assetPath);
+
+			pxr::UsdPrim prim = usdStage->GetPrimAtPath(pxr::SdfPath{ assetPath });
+
+			auto&& attributes = prim.GetAttributes();
+			for (auto& attribute : attributes)
+				fmt::print("\t{} : {}\n", attribute.GetName().GetString(), attribute.GetTypeName().GetCPPTypeName());
+
+			pxr::UsdGeomPrimvarsAPI primvarsApi{ prim };
+
+
+			auto pointsAttrib			= prim.GetAttribute(pxr::TfToken{ "points" });
+			auto UVMapAttrib			= primvarsApi.GetPrimvar(pxr::TfToken{"primvars:UVMap"});
+			auto normalsAttrib			= prim.GetAttribute(pxr::TfToken{ "normals" });
+			auto faceVertexCountsAttrib	= prim.GetAttribute(pxr::TfToken{ "faceVertexCounts" });
+			auto faceIndicesAttrib		= prim.GetAttribute(pxr::TfToken{ "faceVertexIndices" });
+			auto normalInterpolation	= UVMapAttrib.GetInterpolation().GetString();
+
+			pxr::VtArray<pxr::GfVec3f>	points;
+			pxr::VtArray<pxr::GfVec2f>	UVMaps;
+			pxr::VtArray<pxr::GfVec3f>	normals;
+			pxr::VtArray<int>			faceSizes;
+			pxr::VtArray<int>			faceIndexes;
+
+			pointsAttrib.Get(&points);
+			UVMapAttrib.Get(&UVMaps);
+			normalsAttrib.Get(&normals);
+			faceVertexCountsAttrib.Get(&faceSizes);
+			faceIndicesAttrib.Get(&faceIndexes);
+
+			typedef uint32_t (*getPrimvarIndex)(pxr::VtArray<int>&, uint32_t, uint32_t);
+
+			auto GetPrimVarIndex = [&]() -> getPrimvarIndex {
+				if (normalInterpolation == "constant")
+				{
+					return [](pxr::VtArray<int>& indices, uint32_t vertexIdx, uint32_t faceIdx) -> uint32_t{
+						return faceIdx;
+					};
+				}
+				else {
+					return [](pxr::VtArray<int>& indices, uint32_t vertexIdx, uint32_t faceIdx) -> uint32_t {
+						return faceIdx;
+					};
+				}
+			}();
+
+			std::vector<FlexKit::MeshDesc> lods;
+
+			for (auto& i : faceIndexes)
+				std::print("idx: {}\n", i);
+
+			FlexKit::AABB aabb;
+			for (auto& p : points) {
+				float3 xyz{ p[0], p[1], p[2]};
+				aabb += xyz;
+			}
+
+			FlexKit::MeshDesc mesh{
+				.tokens{ FlexKit::SystemAllocator }
+			};
+
+			mesh.faceCount = (uint32_t)faceIndexes.size();
+
+			for (auto& p : points)
+				mesh.tokens.emplace_back(FlexKit::PointToken{ .xyz{ p[0], p[1], p[2] }});
+
+			for (auto& uv : UVMaps)
+				mesh.tokens.emplace_back(FlexKit::TextureCoordinateToken{  .UV{ uv[0], uv[1] }, .index = 0 });
+
+			for (auto& n : normals)
+				mesh.tokens.emplace_back(FlexKit::NormalToken{ .normal{ n[0], n[1], n[2] }});
+
+			uint32_t indexCounter = 0;
+			for (auto&& [faceIdx, f] : std::ranges::views::enumerate(faceSizes))
+			{
+				FlexKit::FaceToken faceToken;
+
+				for (uint32_t cIndex = 0; cIndex < f; cIndex++) {
+					FlexKit::VertexIndexList index;
+
+					index.push_back(
+						FlexKit::VertexField{
+							.idx	= (uint32_t)faceIndexes[indexCounter],
+							.type	= FlexKit::VertexField::Point
+					});
+
+					if (!normals.empty())
+						index.push_back(
+							FlexKit::VertexField{
+								.idx	= GetPrimVarIndex(faceIndexes, indexCounter, faceIdx),
+								.type	= FlexKit::VertexField::Normal
+						});
+
+					if (!UVMaps.empty())
+						index.push_back(
+							FlexKit::VertexField{
+								.idx	= (uint32_t)faceIndexes[indexCounter],
+								.type	= FlexKit::VertexField::TextureCoordinate
+						});
+
+					mesh.tokens.emplace_back(FlexKit::VertexToken{index});
+					faceToken.vertexIds.push_back((uint32_t)faceIndexes[indexCounter]);
+					indexCounter++;
+				}
+
+				mesh.tokens.emplace_back(faceToken);
+			}
+
+			lods.push_back(mesh);
+			return lods;
+		}
+		else
+			return {};
+	}
+
+	void Serialize(auto& archive)
+	{
+		archive& sourceUSDFile;
+		archive& assetPath;
+		archive& assetDate;
+	}
+
+	std::string	sourceUSDFile;
+	std::string	assetPath;
+	uint64_t	assetDate;
+};
+
+
 struct MeshParser : PrimitiveParserInterface<MeshParser>
 {
 	~MeshParser() override = default;
 
 	void ParseObject(USDParseContext& ctx, pxr::UsdPrim& primitive) final
 	{
-		using std::views::enumerate;
-
 		auto& path = primitive.GetPath().GetString();
 		fmt::print("Mesh Found: {}\nAttributes:\n", primitive.GetName().GetString());
 
-		auto&& attributes = primitive.GetAttributes();
-		for (auto& attribute : attributes)
-			fmt::print("\t{} : {}\n", attribute.GetName().GetString(), attribute.GetTypeName().GetCPPTypeName());
+		auto meshSource		= std::make_shared<USDMeshSource>();
+		auto meshResource	= std::make_shared<FlexKit::EditorMeshResource>();
 
-		auto pointsAttrib			= primitive.GetAttribute(pxr::TfToken{ "points" });
-		auto UVMapAttrib			= primitive.GetAttribute(pxr::TfToken{ "primvars:UVMap" });
-		auto normalsAttrib			= primitive.GetAttribute(pxr::TfToken{ "normals" });
-		auto faceVertexCountsAttrib	= primitive.GetAttribute(pxr::TfToken{ "faceVertexCounts" });
+		meshSource->assetDate 		= std::chrono::system_clock::now().time_since_epoch().count();
+		meshSource->assetPath 		= path;
+		meshSource->sourceUSDFile	= ctx.filePath;
 
-		pxr::VtArray<pxr::GfVec3f>	points;
-		pxr::VtArray<pxr::GfVec2f>	UVMaps;
-		pxr::VtArray<pxr::GfVec3f>	normals;
-		pxr::VtArray<int>			faceSizes;
-
-		pointsAttrib.Get(&points);
-		UVMapAttrib.Get(&UVMaps);
-		normalsAttrib.Get(&normals);
-		faceVertexCountsAttrib.Get(&faceSizes);
+		meshResource->SetResourceID(path);
+		meshResource->meshSource = meshSource;
+		meshResource->SetResourceGUID(rand());
+		ctx.project.AddResource(std::static_pointer_cast<FlexKit::iResource>(meshResource));
 	}
 
 	const char* GetTypeName() const final
@@ -216,8 +364,10 @@ EditorUSDImporter::EditorUSDImporter(EditorProject& IN_project, class FlexKit::T
 	const std::string pluginLocation = std::filesystem::current_path().string() + R"(\usd\plugInfo.json)";
 	plugRegistry.RegisterPlugins(pluginLocation);
 
-#ifdef _DEBUGPIXPLUGS
+#define _DEBUGPIXPLUGS 0
 
+#ifdef _DEBUGPIXPLUGS
+	auto plugs = plugRegistry.GetAllPlugins();
 	for (const pxr::PlugPluginPtr& p : plugs)
 	{
 	    auto name = p->GetName();
@@ -244,10 +394,10 @@ struct ImportOptions
 /************************************************************************************************/
 
 
-class Dialog : public QWidget
+class EditorUSDImportDialog : public QDialog
 {
 public:
-	Dialog(std::string IN_fileDir, EditorProject& IN_project, FlexKit::ThreadManager& IN_threads) :
+	EditorUSDImportDialog(std::string IN_fileDir, EditorProject& IN_project, FlexKit::ThreadManager& IN_threads) :
 		fileDir	{ std::move(IN_fileDir) },
 		project	{ IN_project },
 		threads { IN_threads }
@@ -257,8 +407,8 @@ public:
 
 		setAttribute(Qt::WA_DeleteOnClose, true);
 
-		connect(ui.cancelButton, &QPushButton::clicked, this, &Dialog::close);
-		connect(ui.importButton, &QPushButton::clicked, this, &Dialog::OnImport);
+		connect(ui.cancelButton, &QPushButton::clicked, this, &EditorUSDImportDialog::close);
+		connect(ui.importButton, &QPushButton::clicked, this, &EditorUSDImportDialog::OnImport);
 
 		pxr::TfErrorMark errors;
 
@@ -287,6 +437,7 @@ public:
 						else
 							return assetInfo;
 					};
+
 
 				auto GetInstanceLocalPath = [](this auto& self, const pxr::UsdPrim& prim) -> std::string
 					{
@@ -399,8 +550,8 @@ public:
 
 			for (auto&& [idx, path] : enumerate(resourcePaths))
 			{
-				QTableWidgetItem* newItem = new QTableWidgetItem{ QString{ path.c_str() } };
-				QComboBox* comboBox = new QComboBox{};
+				QTableWidgetItem*	newItem = new QTableWidgetItem{ QString{ path.c_str() } };
+				QComboBox*			comboBox = new QComboBox{};
 
 				comboBox->addItems({ "Import", "Update", "Ignore" });
 				comboBox->setCurrentIndex(0);
@@ -445,13 +596,26 @@ public:
 		task->SetDescription("Loading USD file");
 		task->SetName("import");
 
-		FlexKit::SceneObject scene;
-		USDParseContext context{ scene, threads };
-
 		PostTask([task, this, options](auto& threadLocalAllocator, auto thisTask) mutable
 			{
+				USDParseContext context{ project, fileDir, threads };
 				FlexKit::WorkBarrier barrier{ threads };
 				std::print("Doing work!\n");
+
+				int32_t rows = ui.resourceImportList->rowCount();
+				for (int32_t i = 0; i < rows; i++) {
+					QComboBox*			importAction = static_cast<QComboBox*>(ui.resourceImportList->cellWidget(i, 0));
+					QTableWidgetItem*	resourcePathItem = static_cast<QTableWidgetItem*>(ui.resourceImportList->item(i, 1));
+
+					const EImportAction action = (EImportAction)importAction->currentIndex();
+					const std::string resourceString = resourcePathItem->data(0).toString().toStdString();
+
+					pxr::UsdPrim prim = usdStage->GetPrimAtPath(pxr::SdfPath{ resourceString });
+					auto typeName = prim.GetTypeName();
+
+					MeshParser meshParser;
+					meshParser.ParseObject(context, prim);
+				}
 
 				barrier.Wait();
 				close();
@@ -477,7 +641,7 @@ bool EditorUSDImporter::Import(const std::string& fileDir)
 	if (!pxr::UsdStage::IsSupportedFile(fileDir))
 		return false;
 
-	new Dialog{ fileDir, project, threads };
+	new EditorUSDImportDialog{ fileDir, project, threads };
 
 	return true;
 }

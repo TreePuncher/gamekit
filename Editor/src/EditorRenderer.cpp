@@ -116,7 +116,7 @@ void EditorRenderer::DrawRenderWindow(DXRenderWindow* renderWindow)
 /************************************************************************************************/
 
 
-TriMeshHandle EditorRenderer::LoadMesh(FlexKit::MeshResource& mesh)
+TriMeshHandle EditorRenderer::LoadMesh(FlexKit::EditorMeshResource& mesh)
 {
 	auto& renderSystem	= framework.GetRenderSystem();
 	auto  copyContext	= renderSystem.GetImmediateCopyQueue();

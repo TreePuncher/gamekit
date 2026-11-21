@@ -440,8 +440,11 @@ namespace FlexKit
 		if (!source)
 			return;
 
-		if (time < source->GetTime())
-		{	
+		if (time < source->GetTimeStamp())
+		{
+			FK_ASSERT(0, "Not-Implemented");
+
+#if 0
 			auto textureResource = std::static_pointer_cast<TextureResource>(source->LoadResource());
 
 			time			= textureResource->time;
@@ -453,6 +456,7 @@ namespace FlexKit
 			MIPFileObjects	= std::move(textureResource->MIPFileObjects);
 
 			cachedBuffer.Release();
+#endif
 		}
 	}
 

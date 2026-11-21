@@ -55,15 +55,15 @@ namespace FlexKit
 	/************************************************************************************************/
 
 
-	ResourceBlob MeshResource::CreateBlob() const
+	ResourceBlob EditorMeshResource::CreateBlob() const
 	{
 		if (state == State::Unloaded)
-			const_cast<MeshResource&>(*this).Load();
+			const_cast<EditorMeshResource&>(*this).LoadCache();
 
 		return data->CreateBlob(TriMeshID, ID);
 	}
 
-	ResourceBlob MeshResource::MeshResourceData::CreateBlob(const uint64_t TriMeshId, const std::string& ID) const
+	ResourceBlob EditorMeshResource::MeshResourceData::CreateBlob(const uint64_t TriMeshId, const std::string& ID) const
 	{
 		std::vector<Blob>   blobs;
 
@@ -89,7 +89,6 @@ namespace FlexKit
 		strcpy_s(header.ID, ID_LENGTH > ID.size() ? ID_LENGTH : ID.size(), ID.c_str());
 
 		std::vector<Blob> lodblobs;
-
 		for (size_t I = 0; I < LODs.size(); I++)
 		{
 			auto& lod = LODs[I];
@@ -139,7 +138,6 @@ namespace FlexKit
 		}
 
 		// Generate LOD table
-
 		Blob lodTable;
 		Blob body;
 
@@ -178,30 +176,32 @@ namespace FlexKit
 	/************************************************************************************************/
 
 
-	void MeshResource::Load()
+	void EditorMeshResource::LoadCache()
 	{
 		if (data == nullptr)
-			data = std::make_unique<MeshResourceData>();
-		
+			data = std::make_unique<MeshResourceData>(); // cached object
 
-		const auto dir = GetProjectResourceDir() + objectPath;
-		auto F = fopen(dir.c_str(), "rb");
-		FlexKit::LoadFileArchiveContext ar(F);
+		auto lods		= meshSource->GetLODS();
+		const auto dir	= GetProjectResourceDir() + objectPath;
+		auto F			= fopen(dir.c_str(), "rb");
 
-		ar& *data;
+		data = CreateMeshResource(lods, *this);
+		// TODO: where to insert loading cached mesh resource?
+		//FlexKit::LoadFileArchiveContext ar(F);
+		//ar& *data;
 
 		state = State::loaded;
 		dirtyFlag = false;
 	}
 
-	void MeshResource::Unload()
+	void EditorMeshResource::UnloadCache()
 	{
 		data.release();
 
 		state = State::Unloaded;
 	}
 
-	void MeshResource::Save()
+	void EditorMeshResource::SaveCache()
 	{
 		if (!dirtyFlag)
 			return;
@@ -221,10 +221,10 @@ namespace FlexKit
 		fclose(F);
 	}
 
-	MeshResource::MeshResourceData& MeshResource::Object()
+	EditorMeshResource::MeshResourceData& EditorMeshResource::Object()
 	{
 		if (!data)
-			Load();
+			LoadCache();
 
 		return *data;
 	}
@@ -234,7 +234,7 @@ namespace FlexKit
 	/************************************************************************************************/
 
 
-	MeshResource_ptr CreateMeshResource(std::vector<LODLevel>& lods, const std::string& ID, const MetaDataList& metaData, const bool enableSubDiv)
+	std::unique_ptr<EditorMeshResource::MeshResourceData> EditorMeshResource::CreateMeshResource(const std::span<MeshDesc>& lods, EditorMeshResource& parentResource)
 	{
 		using FlexKit::FillBufferView;
 		using FlexKit::AnimationClip;
@@ -247,34 +247,30 @@ namespace FlexKit
 		using MeshUtilityFunctions::MeshKDBTree;
 		using MeshUtilityFunctions::CreateOptimizedMesh;
 
-		std::vector<LevelOfDetail> LODs;
-
-		MeshResource_ptr meshOut = std::make_shared<MeshResource>();
-		meshOut->data	= std::make_unique<MeshResource::MeshResourceData>();
-		meshOut->state	= MeshResource::State::loaded;
+		std::vector<EditorLOD> LODs;
+		std::unique_ptr<EditorMeshResource::MeshResourceData> data = std::make_unique<EditorMeshResource::MeshResourceData>();
 
 		size_t bufferCount  = 0;
 
 		FlexKit::BoundingSphere boundingSphere = { 0, 0, 0, 1000 };
-
 		FlexKit::AABB aabb = {};
 
-		for (auto& subMesh : lods[0].subMeshs)
-			meshOut->data->kdbTrees.emplace_back(std::make_shared<MeshKDBTree>(subMesh.tokens));
+		for (const auto& subMesh : lods)
+			data->kdbTrees.emplace_back(std::make_shared<MeshKDBTree>(subMesh.tokens));
 
 		for(auto& lod : lods)
 		{
-			LevelOfDetail newLod;
-			OptimizedMesh optimizedMesh;
+			EditorLOD		newLod;
+			OptimizedMesh	optimizedMesh;
 
 			static_vector<FlexKit::SubMesh, 32> subMeshes;
 			
-			for(auto&& [idx, subMesh]: zip(iota(0), lod.subMeshs))
-			{
+			//for(auto&& [idx, subMesh]: zip(iota(0), lod.subMeshs))
+			//{
 				SubMesh newSubMesh;
-				newSubMesh.materialIndex = idx;
+				newSubMesh.materialIndex = 0;
 
-				auto kdbTree = std::make_shared<MeshKDBTree>(subMesh.tokens);
+				auto kdbTree = std::make_shared<MeshKDBTree>(lod.tokens);
 				auto submesh = CreateOptimizedMesh(*kdbTree);
 
 				newSubMesh.BaseIndex    = (uint32_t)optimizedMesh.indexes.size();
@@ -286,7 +282,7 @@ namespace FlexKit
 				aabb			+= kdbTree->root->aabb;
 
 				subMeshes.push_back(newSubMesh);
-			}
+			//}
 
 			OptimizedBuffer optimizedBuffer{ optimizedMesh };
 
@@ -304,16 +300,16 @@ namespace FlexKit
 
 			AddSubMeshBuffer(VERTEXBUFFER_TYPE::POSITION, VERTEXBUFFER_FORMAT::R32G32B32, optimizedBuffer.points);
 
-			if (lod.subMeshs[0].UV)
+			if (lod.UV)
 				AddSubMeshBuffer(VERTEXBUFFER_TYPE::UV, VERTEXBUFFER_FORMAT::R32G32, optimizedBuffer.textureCoordinates);
 
-			if (lod.subMeshs[0].Normals)
+			if (lod.Normals)
 				AddSubMeshBuffer(VERTEXBUFFER_TYPE::NORMAL, VERTEXBUFFER_FORMAT::R32G32B32, optimizedBuffer.normals);
 
-			if (lod.subMeshs[0].Tangents)
+			if (lod.Tangents)
 				AddSubMeshBuffer(VERTEXBUFFER_TYPE::TANGENT, VERTEXBUFFER_FORMAT::R32G32B32, optimizedBuffer.tangents);
 
-			if (lod.subMeshs[0].Weights)
+			if (lod.Weights)
 			{
 				AddSubMeshBuffer(VERTEXBUFFER_TYPE::ANIMATION1, VERTEXBUFFER_FORMAT::R32G32B32, optimizedBuffer.jointWeights);
 				AddSubMeshBuffer(VERTEXBUFFER_TYPE::ANIMATION2, VERTEXBUFFER_FORMAT::R16G16B16A16, optimizedBuffer.jointIndexes);
@@ -331,11 +327,11 @@ namespace FlexKit
 			{
 				for (auto& morphTargetBuffer : optimizedBuffer.morphBuffers)
 				{
-					MeshResource::MorphTargetBuffer target;
+					EditorMeshResource::MorphTargetBuffer target;
 					target.buffer.resize(morphTargetBuffer.size());
 					memcpy(target.buffer.data(), morphTargetBuffer.data(), morphTargetBuffer.size());
 					
-					meshOut->data->morphTargetBuffers.push_back(target);
+					data->morphTargetBuffers.push_back(target);
 				}
 			}
 		}
@@ -366,24 +362,14 @@ namespace FlexKit
 		}
 #endif
 
-		meshOut->TriMeshID		= lods[0].subMeshs[0].ID;
-		meshOut->ID				= ID;
+		data->Info.Max	= aabb.Max;
+		data->Info.Min	= aabb.Min;
+		data->Info.r	= (aabb.Max - aabb.Min).magnitude() / 2;
+		data->BS		= { aabb.MidPoint(), (aabb.Max - aabb.Min).magnitude() / 2 };
+		data->AABB		= aabb;
+		data->LODs		= std::move(LODs);
 
-		//std::cout << "Max x: " << aabb.Max.x << "\n";
-		//std::cout << "Max y: " << aabb.Max.y << "\n";
-		//std::cout << "Max z: " << aabb.Max.z << "\n";
-		//std::cout << "Min x: " << aabb.Min.x << "\n";
-		//std::cout << "Min y: " << aabb.Min.y << "\n";
-		//std::cout << "Min z: " << aabb.Min.z << "\n";
-
-		meshOut->data->Info.Max	= aabb.Max;
-		meshOut->data->Info.Min	= aabb.Min;
-		meshOut->data->Info.r	= (aabb.Max - aabb.Min).magnitude() / 2;
-		meshOut->data->BS		= { aabb.MidPoint(), (aabb.Max - aabb.Min).magnitude() / 2 };
-		meshOut->data->AABB		= aabb;
-		meshOut->data->LODs		= std::move(LODs);
-
-		return meshOut;
+		return data;
 	}
 
 

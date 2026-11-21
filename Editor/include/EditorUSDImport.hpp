@@ -16,7 +16,7 @@ public:
 	bool Import(const std::string& fileDir) override;
 
 	std::string GetFileTypeName()	override { return "USD"; }
-	std::string GetFileExt()		override { return "usd"; }
+	std::string GetFileExt()		override { return "usdc"; }
 
 	EditorProject& project;
 

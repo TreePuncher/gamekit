@@ -3,6 +3,8 @@
 #include <Geometry.hpp>
 #include <MeshUtilities.hpp>
 #include <Serialization.hpp>
+#include <chrono>
+#include <cstdint>
 
 #include "EditorAnimationResource.hpp"
 #include "EditorResource.hpp"
@@ -20,19 +22,8 @@ using FlexKit::iAllocator;
 using FlexKit::MeshUtilityFunctions::IndexList;
 using FlexKit::MeshUtilityFunctions::CombinedVertexBuffer;
 
-
 namespace FlexKit
 {   /************************************************************************************************/
-
-
-	struct FBXVertexLayout
-	{
-		float3 POS		= {0};
-		float3 Normal	= {0};
-		float3 Tangent	= {0};
-		float3 TexCord1	= {0};
-		float3 Weight	= {0}; 
-	};
 
 
 	struct MeshSkinDeformer
@@ -61,8 +52,6 @@ namespace FlexKit
 		float3			MaxV    = float3(0, 0, 0);
 		float			R       = 0;
 
-		size_t          ID      = (uint32_t)rand();
-
 		MeshSkinDeformer                   skin;
 		SkeletonResource_ptr               skeleton;
 
@@ -84,7 +73,8 @@ namespace FlexKit
 		AABB        aabb        = AABB{};
 	};
 
-	struct LevelOfDetail
+
+	struct EditorLOD
 	{
 		static_vector<SubMesh, 32>                          submeshes;
 		static_vector<std::shared_ptr<VertexBufferView>>    buffers;
@@ -143,7 +133,7 @@ namespace FlexKit
 
 
 	template<class Archive>
-	void Serialize(Archive& ar, LevelOfDetail& lod)
+	void Serialize(Archive& ar, EditorLOD& lod)
 	{
 		ar& lod.submeshes;
 		ar& lod.buffers;
@@ -156,10 +146,31 @@ namespace FlexKit
 	/************************************************************************************************/
 
 
-	class MeshResource :
-		public Serializable<MeshResource, iResource, GetTypeGUID(MeshResource)>
+	struct IMeshResourceSource : public FlexKit::IResourceSource
+	{
+		virtual ~IMeshResourceSource() = default;
+
+		virtual uint64_t				GetTimeStamp()	const { return 0; }
+		virtual void					NotifyOnChange(std::function<void (FlexKit::IResourceSource&)>) noexcept {}
+		virtual std::vector<MeshDesc>	GetLODS()		const noexcept = 0;
+	};
+
+
+	struct EditorMeshResourceDescription {
+		std::string objectPath	= std::format("{}", rand());
+		std::string	ID			= "";
+		float4x4	transform	= FlexKit::float4x4::Identity();
+		uint64_t	TriMeshID	= INVALIDHANDLE;
+	};
+
+
+	class EditorMeshResource :
+		public Serializable<EditorMeshResource, iResource, GetTypeGUID(MeshResource)>
 	{
 	public:
+		EditorMeshResource() = default;
+		EditorMeshResource(EditorMeshResourceDescription& desc);
+
 		ResourceBlob CreateBlob() const override;
 
 				ResourceID_t	GetResourceTypeID()	const noexcept override { return MeshResourceTypeID; }
@@ -208,7 +219,7 @@ namespace FlexKit
 			}
 		};
 
-		void BakeTransform(const float4x4 transform)
+		void SetBakeTransform(const float4x4& IN_ransform)
 		{
 			return;
 		/*
@@ -263,17 +274,20 @@ namespace FlexKit
 			ar& objectPath;
 			ar& ID;
 			ar& TriMeshID;
-			ar& source;
+			ar& meshSource;
 
-			Save();
+			if (!FlexKit::BlobExists(objectPath))
+				objectPath = "";
+
+			SaveCache();
 		}
 
-		void Load();
-		void Unload();
-		void Save();
+		// Internal use only
+		void LoadCache();
+		void UnloadCache();
+		void SaveCache();
 
-
-		struct  RInfo
+		struct  MeshAABB // Bounding
 		{
 			float3 Offset;
 			float3 Min, Max;
@@ -292,30 +306,20 @@ namespace FlexKit
 			}
 		};
 
-		enum class State
+		struct MeshResourceData // On request
 		{
-			Unloaded,
-			loaded,
-		};
+			std::chrono::system_clock::time_point cacheObjectBuildTime;
 
-		State		state		= State::Unloaded;
-		std::string objectPath	= std::format("{}", rand());
-		std::string	ID;
-		uint64_t	TriMeshID;
-
-		struct MeshResourceData
-		{
 			// Visibility Information
-			AABB						AABB;
-			BoundingSphere				BS;
-			RInfo						Info;
+			AABB							AABB;
+			BoundingSphere					BS;
+			MeshAABB						Info;
 
 			std::vector<MeshKDBTree_ptr>	kdbTrees;
-			std::vector<LevelOfDetail>		LODs;
+			std::vector<EditorLOD>			LODs;
 			std::vector<SubDivInfo>			subDivs;
 			std::vector<MorphTargetBuffer>	morphTargetBuffers;
-
-			ResourceBlob CreateBlob(const uint64_t TriMeshId, const std::string& ID) const;
+			ResourceBlob	CreateBlob(const uint64_t TriMeshId, const std::string& ID) const;
 
 			void Serialize(auto& ar)
 			{
@@ -342,25 +346,32 @@ namespace FlexKit
 
 		MeshResourceData& Object();
 
-		bool dirtyFlag = true;
-		std::unique_ptr<MeshResourceData>	data;
-		std::shared_ptr<IResourceSource>	source;
+		enum class State
+		{
+			Unloaded,
+			loaded,
+		};
+
+		State									state		= State::Unloaded;
+		std::string 							objectPath	= std::format("{}", rand());
+		std::string								ID			= "";
+		float4x4								transform	= FlexKit::float4x4::Identity();
+		uint64_t								TriMeshID	= INVALIDHANDLE;
+		bool									dirtyFlag	= true;
+		std::unique_ptr<MeshResourceData>		data; // Internal
+		std::shared_ptr<IMeshResourceSource>	meshSource;
+
+		static	std::unique_ptr<MeshResourceData> CreateMeshResource(const std::span<MeshDesc>& lodLevels, EditorMeshResource& parentResource);
 	};
 
 
-	using MeshResource_ptr	= std::shared_ptr<MeshResource>;
-	using GeometryList		= std::vector<MeshResource_ptr>;
+	using EditorMeshResource_ptr	= std::shared_ptr<EditorMeshResource>;
+	using GeometryList				= std::vector<EditorMeshResource_ptr>;
 
 
 	/************************************************************************************************/
 
 
-	struct LODLevel
-	{
-		std::vector<MeshDesc> subMeshs;
-	};
-
-	MeshResource_ptr	CreateMeshResource(std::vector<LODLevel>& lods,  const std::string& ID, const MetaDataList& MD = MetaDataList{}, const bool EnableSubDiv = false);
 
 
 	/************************************************************************************************/

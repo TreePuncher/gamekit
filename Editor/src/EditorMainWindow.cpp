@@ -199,9 +199,10 @@ void EditorMainWindow::AddImporter(iEditorImportor* importer)
 	connect(importAction, &QAction::triggered, this,
 		[=]
 		{
+			auto assetFolder = project.GetAssetsPath();
 			const auto importText	= std::string{ "Import " } + importer->GetFileTypeName();
 			const auto fileMenuText	= std::string{ "Files (*." } + importer->GetFileExt() + ")";
-			const auto fileDir		= QFileDialog::getOpenFileName(this, tr(importText.c_str()), QDir::currentPath(), fileMenuText.c_str());
+			const auto fileDir		= QFileDialog::getOpenFileName(this, tr(importText.c_str()), assetFolder.c_str(), fileMenuText.c_str());
 			const auto fileStr		= fileDir.toStdString();
 
 			if (fileDir.size() && !importer->Import(fileStr))

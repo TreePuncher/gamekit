@@ -672,21 +672,18 @@ namespace FlexKit
 	/************************************************************************************************/
 
 
-	enum class VERTEXBUFFER_TYPE
+	enum class VERTEXBUFFER_TYPE : uint32_t
 	{
 		COLOR,
 		NORMAL,
 		TANGENT,
 		UV,
 		POSITION,
-		USERTYPE,
-		USERTYPE2,
-		USERTYPE3,
-		USERTYPE4,
 		COMBINED,
 		PACKED,
 		PACKEDANIMATION,
 		INDEX,
+		FACESIZE,
 		ANIMATION1,
 		ANIMATION2,
 		ANIMATION3,
@@ -694,8 +691,9 @@ namespace FlexKit
 		MORPHTARGETPOS,
 		MORPHTARGETNORMAL,
 		MORPHTARGETTANGENT,
+		USERTYPEBEGIN,
 
-		UNKNOWN
+		UNKNOWN = 0xffffffffu,
 	};
 
 

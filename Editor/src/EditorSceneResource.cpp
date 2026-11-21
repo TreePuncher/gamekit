@@ -67,14 +67,14 @@ namespace FlexKit
 	/************************************************************************************************/
 
 
-	MeshResource_ptr	ParseMesh(tinygltf::Model&, tinygltf::Mesh&);
-	ResourceList		GatherAnimations(tinygltf::Model&, FlexKit::WorkBarrier&, EditorTask_ptr);
+	EditorMeshResource_ptr	ParseMesh(tinygltf::Model&, tinygltf::Mesh&);
+	ResourceList			GatherAnimations(tinygltf::Model&, FlexKit::WorkBarrier&, EditorTask_ptr);
 
 
 	/************************************************************************************************/
 
 
-	struct GLTFMeshSource : Serializable<GLTFMeshSource, IResourceSource, GetTypeGUID(GLTFMeshSource)>
+	struct GLTFMeshSource : Serializable<GLTFMeshSource, IMeshResourceSource, GetTypeGUID(GLTFMeshSource)>
 	{
 		GLTFMeshSource() = default;
 		GLTFMeshSource(const std::filesystem::path& fileDir, const std::string& IN_meshID) :
@@ -86,7 +86,10 @@ namespace FlexKit
 
 		~GLTFMeshSource() override {}
 
-		std::time_t		GetTime() const { return time; }
+		uint64_t GetTimeStamp() const final override { return time; }
+
+		void					NotifyOnChange(std::function<void (FlexKit::IResourceSource&)>) noexcept final override{}
+		std::vector<MeshDesc>	GetLODS() const noexcept final override { return {}; }
 
 		Resource_ptr LoadResource()
 		{
@@ -236,7 +239,7 @@ namespace FlexKit
 	/************************************************************************************************/
 
 
-	std::optional<MeshResource_ptr> ExtractGeometry(tinygltf::Mesh& mesh)
+	EditorMeshResource_ptr ExtractGeometry(tinygltf::Mesh& mesh)
 	{
 		return {};
 	}
@@ -310,7 +313,7 @@ namespace FlexKit
 	/************************************************************************************************/
 
 
-	MeshResource_ptr ParseMesh(tinygltf::Model& model, tinygltf::Mesh& mesh)
+	EditorMeshResource_ptr ParseMesh(tinygltf::Model& model, tinygltf::Mesh& mesh)
 	{
 		using namespace tinygltf;
 
@@ -362,6 +365,7 @@ namespace FlexKit
 			}
 		}
 
+#if 0
 		std::vector<LODLevel>		lodLevels;
 		std::vector<std::string>	morphTargetNames;
 
@@ -374,7 +378,6 @@ namespace FlexKit
 		{
 			auto&	primitives = sourceMesh->primitives;
 			auto	meshTokens = FlexKit::MeshUtilityFunctions::TokenList{ SystemAllocator };
-
 
 			LODLevel lod;
 			for(auto& primitive : primitives)
@@ -685,15 +688,16 @@ namespace FlexKit
 			lodLevels.emplace_back(std::move(lod));
 		}
 
-		auto meshResource = CreateMeshResource(lodLevels, mesh.name, {}, false);
+		auto meshResource = EditorMeshResource::CreateMeshResource(lodLevels, mesh.name, {}, false);
 
 		auto& extraValues = mesh.extras.Get<tinygltf::Value::Object>();
 		auto& targetNames = extraValues["targetNames"].Get<tinygltf::Value::Array>();
 
 		for (size_t I = 0; I < meshResource->data->morphTargetBuffers.size(); I++)
 			meshResource->data->morphTargetBuffers[I].name = targetNames[I].Get<std::string>();
+#endif
 
-		return meshResource;
+		return {};
 	}
 
 
@@ -752,8 +756,8 @@ namespace FlexKit
 				    }
 
 				    auto meshResource = ParseMesh(model, mesh);
-				    meshResource->source = std::make_shared<GLTFMeshSource>(fileDir, mesh.name);
-				    meshResource->TriMeshID = GUID;
+				    meshResource->meshSource	= std::static_pointer_cast<FlexKit::IMeshResourceSource>(std::make_shared<GLTFMeshSource>(fileDir, mesh.name));
+				    meshResource->TriMeshID		= GUID;
 				    meshMap[idx] = GUID;
 				    resources[idx] = std::move(meshResource);
 			    },

@@ -963,7 +963,7 @@ void EditorPrefabPreview::RenderOverlays(
 		auto guid		= FlexKit::GetMeshResource(mesh)->assetHandle;
 		auto projectRes = project.FindProjectResource(guid);
 
-		auto meshResource	= static_cast<FlexKit::MeshResource*>(projectRes->resource.get());
+		auto meshResource	= static_cast<FlexKit::EditorMeshResource*>(projectRes->resource.get());
 
 		if (boundingVolume)
 			AABBtoLines(FlexKit::GetAABBFromMesh(object), float3{237.0f / 256.0f, 231.0f / 256.0f, 107.0f / 256.0f});

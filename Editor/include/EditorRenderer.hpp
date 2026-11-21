@@ -27,7 +27,7 @@ public:
 	DXRenderWindow* CreateRenderWindow(QWidget* parent = nullptr);
 	void DrawRenderWindow(DXRenderWindow* renderWindow);
 
-	FlexKit::TriMeshHandle LoadMesh(FlexKit::MeshResource& mesh);
+	FlexKit::TriMeshHandle LoadMesh(FlexKit::EditorMeshResource& mesh);
 	FlexKit::IRenderSystem& GetRenderSystem() { return *framework.core.RenderSystem; }
 
 	FlexKit::UpdateTask& UpdatePhysx(FlexKit::UpdateDispatcher& dispatcher, double dT);

@@ -97,13 +97,19 @@ namespace FlexKit
 						[&](const MorphTargetVertexToken& token)
 						{
 							morphTargets.push_back(token);
+						},
+						[&](const FaceToken& face)
+						{
+							// TODO: A real algo for handling concave faces. This is just bad
+							for(uint i = 0; i < face.vertexIds.size() - 2; i++)
+								tris.push_back({ face.vertexIds[i + 0], face.vertexIds[i + 1], face.vertexIds[i + 2] });
 						}
 					},
 					token);
 			};
-
-			for (uint32_t I = 0; I < indexes.size(); I += 3)
-				tris.push_back({ I + 0, I + 1, I + 2 });
+			if (tris.empty())
+				for (uint32_t I = 0; I < indexes.size(); I += 3)
+					tris.push_back({ I + 0, I + 1, I + 2 });
 		}
 
 
