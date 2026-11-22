@@ -992,6 +992,19 @@ namespace FlexKit
 		MRIA    = RS.CreateGPUResource(GPUResourceDesc::RenderTarget(WH, DeviceFormat::R8G8B8A8_UNORM));
 		normal  = RS.CreateGPUResource(GPUResourceDesc::RenderTarget(WH, DeviceFormat::R16G16_FLOAT));
 
+		for (auto&& [idx, dSet] : enumerate(descriptors))
+		{
+			auto descriptorAllocation = RS.CreateDescriptorRange(3);
+			if (!descriptorAllocation.has_value())
+				throw std::runtime_error{ "Failed to allocate descriptor set!" };
+
+			dSet = descriptorAllocation.value();
+
+			RS.CreateTextureView(albedo,	dSet[0], { .idx = (uint8_t)idx });
+			RS.CreateTextureView(MRIA,		dSet[1], { .idx = (uint8_t)idx });
+			RS.CreateTextureView(normal,	dSet[2], { .idx = (uint8_t)idx });
+		}
+
 		RS.SetDebugName(albedo,	"Albedo");
 		RS.SetDebugName(MRIA,	"MRIA");
 		RS.SetDebugName(normal,	"Normal");

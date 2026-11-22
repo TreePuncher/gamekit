@@ -281,10 +281,10 @@ namespace FlexKit
 
 	struct DrawOutputs
 	{
-		//GatherPassesTask&			passes;
+		GatherPassesTask&			passes;
 		//BrushConstants&			entityConstants;
 		//const ResourceAllocation&	animationResources;
-		//GatherVisibleLightsTask&	pointLights;
+		GatherVisibleLightsTask&	pointLights;
 		//FrameResourceHandle		visibilityBuffer;
 	};
 

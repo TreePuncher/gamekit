@@ -32,8 +32,8 @@ public:
 	void mousePressEvent	(QMouseEvent* event) override;
 	void DrawImguI();
 
-	DXRenderWindow*			renderWindow;
-	FlexKit::CameraHandle	viewportCamera;
+	DXRenderWindow*	renderWindow;
+	CameraHandle	viewportCamera;
 
 	SelectionContext&				selectionCtx;
 	std::shared_ptr<ViewportScene>	scene;
@@ -57,10 +57,10 @@ public:
 	void DrawImguI() override;
 	void Draw(FlexKit::UpdateDispatcher& Dispatcher, FlexKit::FrameGraph& frameGraph, FlexKit::ResourceHandle renderTarget, FlexKit::ResourceHandle depthBuffer) override;
 
-	FlexKit::ImGUIIntegrator&	hud;
-	ViewportMode_ptr			previous;
-	DXRenderWindow*				renderWindow;
-	FlexKit::CameraHandle		viewportCamera;
+	ImGUIIntegrator&	hud;
+	ViewportMode_ptr	previous;
+	DXRenderWindow*		renderWindow;
+	CameraHandle		viewportCamera;
 
 	SelectionContext&				selectionContext;
 	std::shared_ptr<ViewportScene>	scene;
@@ -68,7 +68,7 @@ public:
 	inline static float zoomSpeed	= 1.0f;
 	inline static float panSpeed	= 5.0f;
 
-	FlexKit::int2 previousMousePosition = FlexKit::int2{ -160000, -160000 };
+	int2 previousMousePosition = FlexKit::int2{ -160000, -160000 };
 };
 
 
@@ -86,13 +86,13 @@ public:
 
 	void DrawImguI  () override;
 
-	DXRenderWindow*				renderWindow;
-	SelectionContext&			selectionContext;
-	EditorViewport&				viewport;
-	FlexKit::CameraHandle		viewportCamera;
-	FlexKit::ImGUIIntegrator&	hud;
+	DXRenderWindow*		renderWindow;
+	SelectionContext&	selectionContext;
+	EditorViewport&		viewport;
+	CameraHandle		viewportCamera;
+	ImGUIIntegrator&	hud;
 
-	FlexKit::int2 previousMousePosition		= FlexKit::int2{ -160000, -160000 };
+	int2 previousMousePosition				= FlexKit::int2{ -160000, -160000 };
 	ImGuizmo::OPERATION manipulatorState	= ImGuizmo::OPERATION::TRANSLATE;
 	ImGuizmo::MODE mode						= ImGuizmo::MODE::LOCAL;
 };
@@ -1336,8 +1336,8 @@ void EditorViewport::DeleteSelectionItem()
 		auto selection	= selectionContext.GetSelection<ViewportSelection>();
 		auto& obj		= selection.viewportObjects.front();
 
-		auto bs		= GetBoundingSphere(obj->gameObject);
-		auto handle = scene->RemoveObject(obj);
+		BoundingSphere	bs		= GetBoundingSphere(obj->gameObject);
+		DeletionHandle	handle	= scene->RemoveObject(obj);
 
 		ObjectState objState{
 			.stateID	= GetCRCGUID(ViewportDelete),
@@ -1364,7 +1364,6 @@ void EditorViewport::DeleteSelectionItem()
 		};
 
 		PushState(std::move(objState));
-
 		selectionContext.Clear();
 	}
 }
@@ -1461,11 +1460,12 @@ void EditorViewport::Render(FlexKit::UpdateDispatcher& dispatcher, double dT, Fl
 			.allocator		= allocator
 		};
 
-		DrawSceneOverlays(dispatcher, frameGraph, desc);
+		//DrawSceneOverlays(dispatcher, frameGraph, desc);
 
-		if (mode.size())
-			mode.back()->Draw(dispatcher, frameGraph, renderTarget, depthBuffer.Get());
+		//if (mode.size())
+		//	mode.back()->Draw(dispatcher, frameGraph, renderTarget, depthBuffer.Get());
 
+#if 0
 		renderer.textureEngine.TextureFeedbackPass(
 			dispatcher,
 			frameGraph,
@@ -1476,6 +1476,7 @@ void EditorViewport::Render(FlexKit::UpdateDispatcher& dispatcher, double dT, Fl
 			drawSceneRes.animationResources,
 			dT,
 			allocator);
+#endif
 #endif
 	}
 	else
@@ -1493,6 +1494,7 @@ void EditorViewport::Render(FlexKit::UpdateDispatcher& dispatcher, double dT, Fl
 
 void EditorViewport::DrawSceneOverlays(UpdateDispatcher& Dispatcher, FrameGraph& frameGraph, EditorViewport::DrawSceneOverlay_Desc& desc)
 {
+	return;
 	if (!isVisible())
 		return;
 
@@ -1542,22 +1544,24 @@ void EditorViewport::DrawSceneOverlays(UpdateDispatcher& Dispatcher, FrameGraph&
 
 			auto scaling	= renderWindow->GetDPIScaling();
 			auto size		= renderWindow->size();
-			auto w			= size.width() * scaling;
-			auto h			= size.height() * scaling;
+			auto w			= (size.width() * scaling);
+			auto h			= (size.height() * scaling);
 
-			Viewport vp;
-			vp.Height	= h;
-			vp.Width	= w;
-			vp.Max = 1.0f;
-			vp.Min = 0.0f;
-			vp.X = 0;
-			vp.Y = 0;
+			Viewport vp {
+				.X 		= 0,
+				.Y 		= 0,
+				.Height	= h,
+				.Width	= w,
+				.Min 	= 0.0f,
+				.Max 	= 1.0f,
+			};
 
-			Rect rect;
-			rect.right	= w;
-			rect.bottom = h;
-			rect.left	= 0;
-			rect.top	= 0;
+			Rect rect{
+				.left	= 0u,
+				.top	= 0u,
+				.right	= (uint32_t)w,
+				.bottom = (uint32_t)h,
+			};
 
 			ctx.SetViewports(std::span{ &vp, &vp + 1 });
 			ctx.SetScissorRects(std::span{ &rect, &rect + 1 });
@@ -1603,9 +1607,9 @@ void EditorViewport::DrawSceneOverlays(UpdateDispatcher& Dispatcher, FrameGraph&
 
 					struct Vertex
 					{
-						FlexKit::float4 position;
-						FlexKit::float4 color;
-						FlexKit::float2 UV;
+						float4 position;
+						float4 color;
+						float2 UV;
 					};
 
 					const float3 position	= FlexKit::GetPositionW(pointLightComponent[lightHandle].node);
@@ -1655,7 +1659,7 @@ void EditorViewport::DrawSceneOverlays(UpdateDispatcher& Dispatcher, FrameGraph&
 					auto constantBuffer = resources.ReserveCB(256);
 					FlexKit::ConstantBufferDataSet constants{ CB_Data, constantBuffer };
 
-					ctx.SetGraphicsConstantBufferView(2, constants);
+					ctx.SetGraphicsConstantBufferView(0, constants);
 
 					ctx.Draw(divisions * 6);
 				}
@@ -1682,7 +1686,7 @@ void EditorViewport::DrawSceneOverlays(UpdateDispatcher& Dispatcher, FrameGraph&
 				auto constantBuffer = resources.ReserveCB(256);
 				FlexKit::ConstantBufferDataSet constants{ CB_Data, constantBuffer };
 
-				ctx.SetGraphicsConstantBufferView(2, constants);
+				ctx.SetGraphicsConstantBufferView(0, constants);
 
 				FlexKit::VBPushBuffer VBBuffer = resources.ReserveVB(sizeof(FlexKit::PhysicsLayer::DebugVertex) * layer.debugGeometry.size());
 				const FlexKit::VertexBufferDataSet vertexBuffer{ layer.debugGeometry, VBBuffer };
@@ -1697,12 +1701,12 @@ void EditorViewport::DrawSceneOverlays(UpdateDispatcher& Dispatcher, FrameGraph&
 			{
 				struct Vertex
 				{
-					FlexKit::float4 position;
-					FlexKit::float4 color;
-					FlexKit::float2 UV;
+					float4 position;
+					float4 color;
+					float2 UV;
 				};
 
-				FlexKit::VBPushBuffer VBBuffer = resources.ReserveVB(sizeof(Vertex) * 24 * selection.viewportObjects.size());
+				VBPushBuffer VBBuffer = resources.ReserveVB(sizeof(Vertex) * 24 * selection.viewportObjects.size());
 
 				for (auto& object : selection.viewportObjects)
 				{
@@ -1710,9 +1714,9 @@ void EditorViewport::DrawSceneOverlays(UpdateDispatcher& Dispatcher, FrameGraph&
 						continue;
 
 
-					const auto		node		= FlexKit::GetSceneNode(object->gameObject);
-					const auto		BS			= FlexKit::GetBoundingSphereFromMesh(object->gameObject);
-					const auto		Q			= FlexKit::GetOrientation(node);
+					const auto		node		= GetSceneNode(object->gameObject);
+					const auto		BS			= GetBoundingSphereFromMesh(object->gameObject);
+					const auto		Q			= GetOrientation(node);
 					const float4	position	= float4(BS.xyz(), 0);
 					const auto		radius		= BS.w;
 
@@ -1780,7 +1784,7 @@ void EditorViewport::DrawSceneOverlays(UpdateDispatcher& Dispatcher, FrameGraph&
 					auto constantBuffer = resources.ReserveCB(256);
 					const FlexKit::ConstantBufferDataSet constants{ CB_Data, constantBuffer };
 
-					ctx.SetGraphicsConstantBufferView(2, constants);
+					ctx.SetGraphicsConstantBufferView(0, constants);
 
 					ctx.Draw(24);
 				}
@@ -1814,7 +1818,7 @@ std::shared_ptr<FlexKit::TriMesh> EditorViewport::BuildTriMesh(FlexKit::MeshUtil
 
 /**********************************************************************
 
-Copyright (c) 2021 - 2022 Robert May
+Copyright (c) 2021 - 2026 Robert May
 
 Permission is hereby granted, free of charge, to any person obtaining a
 copy of this software and associated documentation files (the "Software"),

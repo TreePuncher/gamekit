@@ -63,6 +63,12 @@ namespace FlexKit
 			buffers.push_back(renderSystem.CreateDepthBuffer(WH, floatingPoint, 1));
 			buffers.push_back(renderSystem.CreateDepthBuffer(WH, floatingPoint, 1));
 			buffers.push_back(renderSystem.CreateDepthBuffer(WH, floatingPoint, 1));
+
+			for (auto&& [idx, descriptor] : enumerate(descriptors))
+			{
+				descriptor = renderSystem.CreateDescriptorRange().value();
+				renderSystem.CreateTextureView(buffers[idx], descriptor, { .format = DeviceFormat::R32_FLOAT });
+			}
 		}
 
 		void Release()

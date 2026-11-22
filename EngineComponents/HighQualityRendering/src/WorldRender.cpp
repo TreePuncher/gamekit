@@ -1068,10 +1068,10 @@ namespace FlexKit
         */
 
 		return DrawOutputs{
-					//.passes				= passes,
+					.passes				= passes,
 					//.entityConstants	= staticConstants,
 					//.animationResources	= animationResources,
-					//.pointLights		= visableLights,
+					.pointLights		= visableLights,
 					////occlutionConstants.ZPyramid
 		};
 	}
