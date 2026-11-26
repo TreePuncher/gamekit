@@ -843,6 +843,17 @@ namespace FlexKit
 			TriggerComponent::GetComponent()[triggers].Trigger(SetOrientationmSignalID, &r, GetTypeGUID(float));
 	}
 
+	void SceneNodeView::Rotate(const Quaternion& q) noexcept
+	{
+		FlexKit::Rotate(node, q);
+
+		if (triggerEnable)
+		{
+			auto t = q;
+			TriggerComponent::GetComponent()[triggers].Trigger(RotateSignalID, (void*)&t, GetTypeGUID(float));
+		}
+	}
+
 
 	void SceneNodeView::Scale(float3 xyz) noexcept
 	{
@@ -1097,7 +1108,20 @@ namespace FlexKit
 	/************************************************************************************************/
 
 
-	void Translate(GameObject& go, const float3 xyz)
+	void Rotate(NodeHandle node, Quaternion q)
+	{
+		LT_Entry Local(GetLocal(node));
+
+		Local.R = (q * Local.R).normal();
+
+		SetLocal(node, &Local);
+	}
+
+
+	/************************************************************************************************/
+
+
+	void Translate(GameObject& go, const double3& xyz)
 	{
 		Apply(go,
 			[&](SceneNodeView& node)
@@ -1282,6 +1306,20 @@ namespace FlexKit
 			[&](SceneNodeView& node)
 			{
 				return node.Roll(theta);
+			}
+		);
+	}
+
+
+	/************************************************************************************************/
+
+	
+    void Rotate(GameObject& go, const Quaternion& q)
+	{
+		return Apply(go,
+			[&](SceneNodeView& node)
+			{
+				return node.Rotate(q);
 			}
 		);
 	}

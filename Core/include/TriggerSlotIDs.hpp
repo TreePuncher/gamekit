@@ -9,6 +9,7 @@ namespace FlexKit
 
 	constexpr uint32_t ParentChangeSignalID		= GetCRCGUID(ParentChangeSignalID);
 	constexpr uint32_t TranslationSignalID		= GetCRCGUID(TranslationSignalID);
+	constexpr uint32_t RotateSignalID			= GetCRCGUID(RotateSignalID);
 	constexpr uint32_t SetOrientationmSignalID	= GetCRCGUID(SetOrientationmSignalID);
 	constexpr uint32_t SetScaleSignalID			= GetCRCGUID(SetScaleSignalID);
 	constexpr uint32_t SetTransformSignalID		= GetCRCGUID(SetTransformSignalID);

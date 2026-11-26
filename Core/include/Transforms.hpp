@@ -112,9 +112,10 @@ namespace FlexKit
 	/************************************************************************************************/
 
 
-	void Yaw	(NodeHandle Node,	float r );
-	void Roll	(NodeHandle Node,	float r );
-	void Pitch	(NodeHandle Node,	float r );
+	void Yaw	(NodeHandle Node, float r);
+	void Roll	(NodeHandle Node, float r);
+	void Pitch	(NodeHandle Node, float r);
+	void Rotate (NodeHandle Node, Quaternion q);
 
 
     void UpdateNode(NodeHandle Node);
@@ -191,6 +192,8 @@ namespace FlexKit
 		void Yaw(float r) noexcept;
 		void Roll(float r) noexcept;
 		void Pitch(float r) noexcept;
+		void Rotate(const Quaternion& q) noexcept;
+
 
 		void Scale(float3 xyz) noexcept;
 
@@ -219,7 +222,7 @@ namespace FlexKit
 	};
 
 
-	void		Translate(GameObject& go, const float3 xyz);
+	void		Translate(GameObject& go, const double3& xyz);
 	double3		GetLocalPosition(GameObject& go);
 	double3		GetWorldPosition(GameObject& go);
 
@@ -236,6 +239,8 @@ namespace FlexKit
 	void		Pitch(GameObject& go, float theta);
 	void		Yaw(GameObject& go, float theta);
 	void		Roll(GameObject& go, float theta);
+	void		Rotate(GameObject& go, const Quaternion& q);
+
 
 	Quaternion	GetOrientation(GameObject& go);
 	Quaternion	GetOrientationLocal(GameObject& go);

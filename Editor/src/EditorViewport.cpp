@@ -197,6 +197,9 @@ void EditorViewportTransformMode::mouseReleaseEvent(QMouseEvent* event)
 
 void EditorViewportTransformMode::DrawImguI()
 {
+	// TODO: Make translation operate on view relative coordinates!
+	// TODO: UNDO/REDO needs to be updated!
+
 	ImGuiIO& io = ImGui::GetIO();
 	ImGuizmo::SetRect(0, 0, io.DisplaySize.x, io.DisplaySize.y);
 
@@ -233,11 +236,6 @@ void EditorViewportTransformMode::DrawImguI()
 
 			if (ImGuizmo::Manipulate(view, projection, manipulatorState, mode, (float*)&wt_t, (float*)&delta))
 			{
-				//auto translation = wt[3];
-				//wt[0][3] = translation[0];
-				//wt[1][3] = translation[1];
-				//wt[2][3] = translation[2];
-				
 				auto& object = GetCurrentState();
 				if (object.stateID != GetTypeGUID(TransformOP) || object.userID != viewportObject->objectID)
 				{
@@ -295,9 +293,23 @@ void EditorViewportTransformMode::DrawImguI()
 						};
 				}
 
-				float4x4 wt = wt_t;
-				auto t = GetTranslation(wt);
-				SetWT(gameObject, (double4x4)wt);
+
+				if ((manipulatorState & ImGuizmo::OPERATION::TRANSLATE) != 0)
+				{
+					float4x4 wt = delta;
+					auto t = GetTranslation(wt);
+					Translate(gameObject, t);
+				}
+				else if ((manipulatorState & ImGuizmo::OPERATION::ROTATE) != 0)
+				{
+					auto q = FlexKit::Matrix2Quat(delta.m);
+					FlexKit::Rotate(gameObject, q);
+				}
+				else if ((manipulatorState & ImGuizmo::OPERATION::SCALE) != 0)
+				{
+					//TODO: ADD SCALE EXTRACT!
+					FK_LOG_ERROR("TODO: ADD SCALE EXTRACT!");
+				}
 			}
 
 			float4x4 wt = wt_t;
