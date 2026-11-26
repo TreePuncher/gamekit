@@ -52,6 +52,13 @@ constexpr ViewportModeID TranslationModeID		= GetTypeGUID(EditorVewportTranslati
 /************************************************************************************************/
 
 
+struct ViewportCameraRotation
+{
+	float yaw = 0.0f;
+	float roll = 0.0f;
+	float pitch = 0.0f;
+};
+
 class EditorViewport : public QWidget
 {
 	Q_OBJECT
@@ -73,10 +80,12 @@ public:
 	void ClearMode();
 	void ClearSelection();
 
-	EditorRenderer& GetRenderer() { return renderer; }
+	EditorRenderer& GetRenderer();
 
 	FlexKit::ImGUIIntegrator&	GetHUD();
 	FlexKit::CameraHandle		GetViewportCamera() const noexcept;
+	ViewportCameraRotation&		GetCameraRotation() noexcept;
+	DXRenderWindow*				GetRenderWindow() noexcept;
 
 	FlexKit::Ray	GetMouseRay() const;
 	FlexKit::uint2	WH() const noexcept;
@@ -102,7 +111,7 @@ private:
 
 	struct DrawSceneOverlay_Desc
 	{
-		const FlexKit::BrushDrawList&			brushes;
+		const FlexKit::BrushDrawList&		brushes;
 		FlexKit::GatherVisibleLightsTask&	lights;
 
 		FlexKit::ResourceHandle			renderTarget;
@@ -135,6 +144,8 @@ private:
 	FlexKit::GBuffer				gbuffer;
 	FlexKit::DepthBuffer			depthBuffer;
 	FlexKit::CameraHandle			viewportCamera = FlexKit::InvalidHandle;
+
+	ViewportCameraRotation			cameraRotation;
 
 	std::shared_ptr<ViewportScene>  scene;
 };

@@ -42,7 +42,7 @@ namespace FlexKit
 	/************************************************************************************************/
 
 
-	LoadPipelineStateRes CreateTexturedTriStatePSO(IRenderSystem& irs, iAllocator&)
+	LoadPipelineStateRes CreateTexturedTriStatePSO(IRenderSystem& irs, iAllocator& allocator)
 	{
 #if 0
 		auto& RS = static_cast<RenderSystem&>(irs);
@@ -87,7 +87,34 @@ namespace FlexKit
 
 		return { PSO, RS.Library(ROOTLIBRARYSIG::RS6CBVs4SRVs) };
 #endif
-		return {};
+		PipelineBuilder builder{ irs, allocator };
+		builder.AddVertexShader	("DrawRect_VS", "assets\\shaders\\vshader.hlsl");
+		builder.AddPixelShader	("DrawRectTextured", "assets\\shaders\\pshader.hlsl");
+
+		builder.AddInputLayout({
+			.inputs = {
+				{ "POSITION",	0, DeviceFormat::R32G32_FLOAT,	 0, 0,	EInputClassification::PerVertex, 0 },
+				{ "TEXCOORD",	0, DeviceFormat::R32G32_FLOAT,	 0, 8,  EInputClassification::PerVertex, 0 },
+				{ "COLOR",		0, DeviceFormat::R32G32B32_FLOAT, 0, 16, EInputClassification::PerVertex, 0 },
+			},
+			.count = 3
+			});
+
+		builder.AddRasterizerState({});
+		builder.AddDepthStencilState({
+			.depthEnable = false,
+			.depthFunc = EComparison::GREATER_EQUAL,
+			});
+
+		builder.AddInputTopology(ETopology::EIT_TRIANGLE);
+		builder.AddRenderTargetState({
+			.targetCount = 1,
+			.targetFormats = { DeviceFormat::R16G16B16A16_FLOAT }
+			});
+		builder.AddDepthStencilFormat(DeviceFormat::D32_FLOAT);
+		builder.SetDebugName("DrawRect");
+
+		return builder.Build(irs, allocator);
 	}
 
 
@@ -220,7 +247,7 @@ namespace FlexKit
 		float2 UV
 	};
 	*/
-	LoadPipelineStateRes CreateDraw2StatePSO(IRenderSystem& irs, iAllocator&)
+	LoadPipelineStateRes CreateDraw2StatePSO(IRenderSystem& irs, iAllocator& allocator)
 	{
 #if 0
 		auto& RS = static_cast<RenderSystem&>(irs);
@@ -268,14 +295,31 @@ namespace FlexKit
 		return { PSO, RS.Library(ROOTLIBRARYSIG::RS6CBVs4SRVs) };
 #endif
 
-		return {};
+		return PipelineBuilder{ irs, allocator }.
+			AddInputLayout(
+				{
+					.inputs = {
+						{ "POSITION",	0, DeviceFormat::R32G32_FLOAT,	 0, 0,EInputClassification::PerVertex, 0 },
+						{ "TEXCOORD",	0, DeviceFormat::R32G32_FLOAT,	 0, 8, EInputClassification::PerVertex, 0 },
+						{ "COLOR",		0, DeviceFormat::R32G32B32_FLOAT, 0, 16, EInputClassification::PerVertex, 0 },
+					},
+					.count = 3
+				}).
+			AddInputTopology(ETopology::EIT_LINE).
+			AddVertexShader("V10Main", "assets\\shaders\\vshader.hlsl").
+			AddPixelShader("DrawRect", "assets\\shaders\\pshader.hlsl").
+			AddDepthStencilFormat(DeviceFormat::D32_FLOAT).
+			AddDepthStencilState({.depthFunc = EComparison::GREATER_EQUAL}).
+			AddRasterizerState({ .fill = EFillMode::WIREFRAME }).
+			AddRenderTargetState({ .targetCount = 1, .targetFormats = { DeviceFormat::R16G16B16A16_FLOAT } }).
+			Build(irs, allocator);
 	}
 
 
 	/************************************************************************************************/
 
 
-	LoadPipelineStateRes CreateDrawTri3DStatePSO(IRenderSystem& irs, iAllocator&)
+	LoadPipelineStateRes CreateDrawTri3DStatePSO(IRenderSystem& irs, iAllocator& allocator)
 	{
 #if 0
 		auto& RS = static_cast<RenderSystem&>(irs);
@@ -323,7 +367,24 @@ namespace FlexKit
 		return { PSO, RS.Library(ROOTLIBRARYSIG::RS6CBVs4SRVs) };
 
 #endif
-		return {};
+		return PipelineBuilder{ irs, allocator }.
+			AddInputLayout(
+				{
+					.inputs = {
+						{ "POSITION",	0, DeviceFormat::R32G32_FLOAT,	 0, 0,EInputClassification::PerVertex, 0 },
+						{ "TEXCOORD",	0, DeviceFormat::R32G32_FLOAT,	 0, 8, EInputClassification::PerVertex, 0 },
+						{ "COLOR",		0, DeviceFormat::R32G32B32_FLOAT, 0, 16, EInputClassification::PerVertex, 0 },
+					},
+					.count = 3
+				}).
+			AddInputTopology(ETopology::EIT_LINE).
+			AddVertexShader("V11Main",			"assets\\shaders\\vshader.hlsl").
+			AddPixelShader("DrawFlatTriangle",	"assets\\shaders\\pshader.hlsl").
+			AddDepthStencilFormat(DeviceFormat::D32_FLOAT).
+			AddDepthStencilState({ .depthFunc = EComparison::LESS }).
+			AddRasterizerState({ .fill = EFillMode::SOLID, .CullMode = ECullMode::NONE }).
+			AddRenderTargetState({ .targetCount = 1, .targetFormats = { DeviceFormat::R16G16B16A16_FLOAT } }).
+			Build(irs, allocator);
 	}
 
 

@@ -687,8 +687,13 @@ namespace FlexKit
 			}
 		}
 
-		FK_ASSERT(false);
-		//renderSystem.CreateVertexBuffer(copyCtx, lod.views, lod.views.size(), lod.bufferSet);
+		auto vertexBufferSet = lod.bufferSet = &renderSystem.CreateVertexBufferSet();
+		renderSystem.UploadVertexBufferLOD(copyCtx, lod.views.data(),lod.views.size(), *vertexBufferSet);
+
+		// = ; copyCtx, lod.views, lod.views.size(), lod.bufferSet);
+		//vertexBufferSet.
+
+	    //renderSystem.CreateVertexBuffer(copyCtx, lod.views, lod.views.size(), lod.bufferSet);
 
 		if (true) // Free memory
 		{

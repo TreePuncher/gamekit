@@ -261,11 +261,11 @@ namespace FlexKit
 
 		ImGuiIO& io = ImGui::GetIO();
 
-		if (!ImGui::IsAnyMouseDown())
-		{
-			if (!ImGui::IsWindowHovered(ImGuiHoveredFlags_AnyWindow))
-				return false;
-		}
+		//if (!ImGui::IsAnyMouseDown())
+		//{
+		//	if (!ImGui::IsWindowHovered(ImGuiHoveredFlags_AnyWindow) && !ignoreWindowArea)
+		//		return false;
+		//}
 
 		switch (evt.InputSource)
 		{
@@ -313,6 +313,9 @@ namespace FlexKit
 				{
 					const bool pressed = evt.Action == Event::Pressed ? true : false;
 					io.MouseDown[KC] = pressed;
+
+					if (!ImGui::IsWindowHovered(ImGuiHoveredFlags_AnyWindow))
+						return false;
 				}
 			}
 			default:
@@ -368,11 +371,12 @@ namespace FlexKit
 					uint2 WidthHeight;
 				};
 
+				auto wh = frameResources.renderSystem().GetResourceWH(renderTarget);
 
-				auto constantBuffer				= frameResources.ReserveCB(1024);
-				auto constants					= ConstantBufferDataSet(Constants{ pass.WH }, constantBuffer);
-				const auto pipelineState		= frameResources.GetPipelineState(DRAW_imgui, allocator);
-				const auto pipelineInterface    = pipelineState->GetInterface();
+						auto constantBuffer		= frameResources.ReserveCB(1024);
+						auto constants			= ConstantBufferDataSet(Constants{ pass.WH }, constantBuffer);
+				const	auto pipelineState		= frameResources.GetPipelineState(DRAW_imgui, allocator);
+				const	auto pipelineInterface  = pipelineState->GetInterface();
 
 				// Setup draw State
 				auto SetupState = [&] {

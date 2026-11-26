@@ -13,6 +13,7 @@ namespace FlexKit
 	struct iAllocator;
 	struct IPipelineInterface;
 	struct TriMesh;
+	struct VertexBufferView;
 
 	template<size_t ID>
 	struct TaggedVoidPtr
@@ -3003,6 +3004,8 @@ namespace FlexKit
 		virtual void				UploadTexture(ResourceHandle, CopyContextHandle, std::byte* buffer, size_t bufferSize) = 0; // Uses Upload Queue
 		virtual void				UploadTexture(ResourceHandle handle, CopyContextHandle, struct TextureBuffer* buffer, size_t resourceCount) = 0; // Uses Upload Queue
 		virtual void				UpdateResourceByUploadQueue(DeviceResource_ptr Dest, CopyContextHandle, const void* Data, size_t Size, size_t ByteSize, DeviceAccessState EndState) = 0;
+		virtual void				UploadVertexBufferLOD(CopyContextHandle, VertexBufferView**, uint32_t count, IVertexBufferSet&) = 0;
+
 
 		virtual ResourceHandle		LoadTexture(TextureBuffer* Buffer, CopyContextHandle handle, DeviceFormat format, iAllocator* allocator) = 0;
 

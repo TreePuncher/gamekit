@@ -1353,7 +1353,7 @@ namespace FlexKit
 
 		LT_Entry local	= GetLocal(node);
 		local.R			= Matrix2Quat((float4x4)localT);
-		local.T			= localT[3];
+		local.T			= GetTranslation(localT);
 
 		SetLocal(node, &local);
 		SetFlag(node, SceneNodes::StateFlags::UPDATED);

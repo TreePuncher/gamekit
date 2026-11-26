@@ -10,6 +10,7 @@
 #include <QtWidgets/QWidget>
 
 class EditorRenderer;
+class EditorViewport;
 class QMenuBar;
 class QTimer;
 
@@ -35,8 +36,8 @@ class ResourceBrowserWidget : public QWidget
 	Q_OBJECT
 
 public:
-	ResourceBrowserWidget(EditorProject& IN_project, EditorRenderer& renderer, QWidget *parent = Q_NULLPTR);
-	~ResourceBrowserWidget();
+	ResourceBrowserWidget(EditorProject& IN_project, EditorViewport& renderer, QWidget *parent = Q_NULLPTR);
+	virtual ~ResourceBrowserWidget();
 
 	void Update();
 	void resizeEvent(QResizeEvent* event) override;
@@ -53,7 +54,7 @@ private:
 
 	QTableWidget*				table;
 	EditorProject&				project;
-	EditorRenderer&				renderer;
+	EditorViewport&				viewport;
 	Ui::ResourceBrowserWidget	ui;
 	QMenuBar*					menuBar;
 	QTimer*						timer;

@@ -24,8 +24,10 @@ namespace FlexKit
 
         void DrawImGui(const double dT, FlexKit::UpdateDispatcher&, FlexKit::FrameGraph&, FlexKit::ResourceHandle renderTarget);
 
+        void SetDPI(float IN_dpi) { dpi = IN_dpi;  }
     private:
         ResourceHandle imGuiFont;
+        float dpi = 1.0f;
     };
 
 }

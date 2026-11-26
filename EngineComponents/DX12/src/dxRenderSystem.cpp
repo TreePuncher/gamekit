@@ -4013,6 +4013,34 @@ namespace dx_Internal
 
 	/************************************************************************************************/
 
+
+	void dxRenderSystem::UploadVertexBufferLOD(CopyContextHandle copyContext, struct VertexBufferView** views, uint32_t count, IVertexBufferSet& bufferSet)
+	{
+		auto& dxBufferSet = static_cast<dxVertexBufferSet&>(bufferSet);
+		auto& dxCopyCtx = static_cast<CopyContext&>(GetCopyContext(copyContext));
+
+		for (auto& view : std::span{ views, count })
+		{
+			const auto		type		= view->GetBufferType(); 
+			const size_t	byteSize	= view->GetBufferSizeRaw();
+			dxBufferSet.CreateBuffer(type, view->GetBufferFormat(), byteSize);
+
+			auto			reserve = dxCopyCtx.Reserve(byteSize);
+			auto			buffer	= dxBufferSet.Find(type).value();
+			memcpy(reserve.buffer, view->GetBuffer(), byteSize);
+
+			dxCopyCtx.CopyBuffer(
+			    buffer.resource.As<ID3D12Resource>(), 
+				0, 
+				reserve.resource.As<ID3D12Resource>(),
+				reserve.offset, 
+				byteSize);
+		}
+	}
+
+
+	/************************************************************************************************/
+
 	struct IncludeHandler : public IDxcIncludeHandler
 	{
 		HRESULT STDMETHODCALLTYPE LoadSource(LPCWSTR pFilename, IDxcBlob** ppIncludeSource) override

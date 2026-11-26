@@ -26,7 +26,6 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 /************************************************************************************************/
 
 
-#include "common.hlsl"
 [[fk::BeginRootSignatureDef(id=rootsig1)]]
 [[fk::RootFlags(ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT)]]
 
@@ -37,6 +36,26 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 	float4	 Specular;
 	float4x4 WT;
 }
+
+[[fk::CBV(binding=1)]]
+{
+	float4x4 View;
+	float4x4 ViewI;
+	float4x4 Proj;
+	float4x4 PV; // Projection x View
+	float4x4 PVI;
+	float4 CameraPOS;
+	float MinZ;
+	float MaxZ;
+	float AspectRatio;
+	float FOV;
+	
+	float3 TLCorner_VS;
+	float3 TRCorner_VS;
+
+	float3 BLCorner_VS;
+	float3 BRCorner_VS;
+};
 
 
 /************************************************************************************************/
@@ -53,6 +72,62 @@ struct VOUT
 	float4 WPOS : POSITION;
 };
 
+struct PS_IN
+{
+	float3 WPOS : TEXCOORD0;
+	float3 N : TEXCOORD1;
+	float2 UV : TEXCOORD2;
+	float4 POS : SV_POSITION;
+	float Depth : TEXCOORD3;
+};
+
+struct PS_IN2
+{
+	float3 WPOS : TEXCOORD0;
+	float4 N : TEXCOORD1;
+	float3 T : TEXCOORD2;
+	float3 B : TEXCOORD3;
+	float4 POS : SV_POSITION;
+	float Depth : TEXCOORD4;
+};
+
+struct RectPoint_PS
+{
+	float4 Color : COLOR;
+	float2 UV : TEXCOORD;
+	float4 POS : SV_POSITION;
+};
+
+struct RectPointDepth_PS
+{
+	float4 Color : COLOR;
+	float2 UV : TEXCOORD;
+	float4 POS : SV_POSITION;
+	float depth : DEPTH;
+};
+
+struct DrawFlatTri3D_IN
+{
+	float4 Color : COLOR;
+	float2 UV : TEXCOORD;
+	float4 POS : SV_POSITION;
+	float Depth : DEPTH;
+};
+
+struct PS_Colour_IN
+{
+	float3 WPOS : TEXCOORD0;
+	float3 Colour : TEXCOORD1;
+	float3 N : TEXCOORD2;
+};
+
+struct NormalMapped_IN
+{
+	float3 WPOS : TEXCOORD0;
+	float4 N : TEXCOORD1;
+	float3 T : TEXCOORD2;
+	float3 B : TEXCOORD3;
+};
 
 /************************************************************************************************/
 

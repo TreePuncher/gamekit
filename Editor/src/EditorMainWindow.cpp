@@ -93,6 +93,11 @@ QTextEdit* EditorMainWindow::AddTextView()
 	textDocklet->show();
 
 	addDockWidget(Qt::RightDockWidgetArea, textDocklet);
+	if (right != nullptr)
+		tabifyDockWidget(right, textDocklet);
+
+	right = textDocklet;
+
 	return textEditor;
 }
 
@@ -110,6 +115,11 @@ void EditorMainWindow::AddEditorView()
 	docklet->show();
 
 	addDockWidget(Qt::RightDockWidgetArea, docklet, Qt::Orientation::Vertical);
+
+	if (right != nullptr)
+		tabifyDockWidget(right, docklet);
+
+	right = docklet;
 }
 
 
@@ -128,6 +138,11 @@ void EditorMainWindow::AddOutputView()
 	output->SetInputSource([&]() -> const std::string& { return scriptEngine.GetTextBuffer(); }, 0);
 
 	addDockWidget(Qt::RightDockWidgetArea, docklet, Qt::Orientation::Vertical);
+
+	if (right != nullptr)
+		tabifyDockWidget(right, docklet);
+
+	right = docklet;
 }
 
 
@@ -305,7 +320,7 @@ DXRenderWindow* EditorMainWindow::AddViewPort()
 ResourceBrowserWidget* EditorMainWindow::AddResourceList()
 {
 	auto docklet			= new QDockWidget{ this };
-	auto resourceBrowser	= new ResourceBrowserWidget(project, renderer, this);
+	auto resourceBrowser	= new ResourceBrowserWidget(project, *viewport.get(), this);
 
 	resourceBrowser->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Ignored);
 	docklet->setWindowTitle("Resource List");

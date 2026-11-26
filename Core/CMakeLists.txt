@@ -144,7 +144,7 @@ target_sources(
     "include/TriggerComponent.hpp"
     "include/TriggerSlotIDs.hpp"
     "include/Type.hpp"
-    "include/VertexBuffer.hpp"
+    
 )
 
 target_include_directories(flex

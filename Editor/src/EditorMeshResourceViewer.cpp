@@ -159,14 +159,11 @@ auto CreateAttributeUsageWidget()
 	comboBox->addItem("TANGENT");
 	comboBox->addItem("UV");
 	comboBox->addItem("POSITION");
-	comboBox->addItem("USERTYPE");
-	comboBox->addItem("USERTYPE2");
-	comboBox->addItem("USERTYPE3");
-	comboBox->addItem("USERTYPE4");
 	comboBox->addItem("COMBINED");
 	comboBox->addItem("PACKED");
 	comboBox->addItem("PACKEDANIMATION");
 	comboBox->addItem("INDEX");
+	comboBox->addItem("FACESIZE");
 	comboBox->addItem("ANIMATION1");
 	comboBox->addItem("ANIMATION2");
 	comboBox->addItem("ANIMATION3");
@@ -174,6 +171,8 @@ auto CreateAttributeUsageWidget()
 	comboBox->addItem("MORPHTARGETPOS");
 	comboBox->addItem("MORPHTARGETNORMAL");
 	comboBox->addItem("MORPHTARGETTANGENT");
+	comboBox->addItem("USERTYPEBEGIN");
+	comboBox->addItem("UNKNOWN");
 
 	return comboBox;
 }
@@ -288,8 +287,10 @@ void MeshResourceViewer::operator () (FlexKit::Resource_ptr resource)
 {
 	auto widget = new EditorMeshResourceViewer{ resource, mainWindow };
 
-	mainWindow->addDockWidget(Qt::RightDockWidgetArea, widget->docklet);
-	widget->docklet->setFloating(false);
+	//mainWindow->addDockWidget(Qt::RightDockWidgetArea, widget->docklet);
+	widget->docklet->setFloating(true);
+	widget->docklet->show();
+	widget->docklet->setAttribute(Qt::WidgetAttribute::WA_DeleteOnClose, true);
 }
 
 

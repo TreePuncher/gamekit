@@ -22,10 +22,10 @@
 using namespace FlexKit;
 
 
-class EditorVewportSelectionMode : public IEditorViewportMode
+class EditorViewportSelectionMode : public IEditorViewportMode
 {
 public:
-	EditorVewportSelectionMode(SelectionContext&, std::shared_ptr<ViewportScene>&, DXRenderWindow* window, FlexKit::CameraHandle camera);
+	EditorViewportSelectionMode(SelectionContext&, std::shared_ptr<ViewportScene>&, DXRenderWindow* window, FlexKit::CameraHandle camera);
 
 	ViewportModeID GetModeID() const override { return VewportSelectionModeID; };
 
@@ -40,10 +40,10 @@ public:
 };
 
 
-class EditorVewportPanMode : public IEditorViewportMode
+class EditorViewportPanMode : public IEditorViewportMode
 {
 public:
-	EditorVewportPanMode(SelectionContext&, std::shared_ptr<ViewportScene>&, DXRenderWindow* window, FlexKit::CameraHandle camera, FlexKit::ImGUIIntegrator& hud, ViewportMode_ptr IN_previous = nullptr);
+	EditorViewportPanMode(SelectionContext&, std::shared_ptr<ViewportScene>&, EditorViewport& viewport, FlexKit::ImGUIIntegrator& hud, ViewportMode_ptr IN_previous = nullptr);
 
 	ViewportModeID GetModeID() const override { return VewportPanModeID; };
 
@@ -61,6 +61,7 @@ public:
 	ViewportMode_ptr	previous;
 	DXRenderWindow*		renderWindow;
 	CameraHandle		viewportCamera;
+	EditorViewport*		viewport;
 
 	SelectionContext&				selectionContext;
 	std::shared_ptr<ViewportScene>	scene;
@@ -72,10 +73,10 @@ public:
 };
 
 
-class EditorVewportTranslationMode : public IEditorViewportMode
+class EditorViewportTransformMode : public IEditorViewportMode
 {
 public:
-	EditorVewportTranslationMode(SelectionContext&, DXRenderWindow*, EditorViewport&, FlexKit::CameraHandle, FlexKit::ImGUIIntegrator& hud);
+	EditorViewportTransformMode(SelectionContext&, DXRenderWindow*, EditorViewport&, FlexKit::CameraHandle, FlexKit::ImGUIIntegrator& hud);
 
 	ViewportModeID GetModeID() const override { return TranslationModeID; };
 
@@ -101,7 +102,7 @@ public:
 /************************************************************************************************/
 
 
-EditorVewportTranslationMode::EditorVewportTranslationMode(
+EditorViewportTransformMode::EditorViewportTransformMode(
 	SelectionContext&			IN_selectionContext,
 	DXRenderWindow*				IN_renderWindow,
 	EditorViewport&				IN_viewport,
@@ -114,7 +115,7 @@ EditorVewportTranslationMode::EditorVewportTranslationMode(
 		viewport			{ IN_viewport } {}
 
 
-void EditorVewportTranslationMode::keyPressEvent(QKeyEvent* event)
+void EditorViewportTransformMode::keyPressEvent(QKeyEvent* event)
 {
 	auto keyCode = event->key();
 
@@ -138,7 +139,7 @@ void EditorVewportTranslationMode::keyPressEvent(QKeyEvent* event)
 		viewport.PopMode();
 }
 
-void EditorVewportTranslationMode::mousePressEvent(QMouseEvent* event)
+void EditorViewportTransformMode::mousePressEvent(QMouseEvent* event)
 {
 	if (event->button() == Qt::MouseButton::LeftButton)
 	{
@@ -166,7 +167,7 @@ void EditorVewportTranslationMode::mousePressEvent(QMouseEvent* event)
 	}
 }
 
-void EditorVewportTranslationMode::mouseReleaseEvent(QMouseEvent* event)
+void EditorViewportTransformMode::mouseReleaseEvent(QMouseEvent* event)
 {
 	if (event->button() == Qt::MouseButton::LeftButton)
 	{
@@ -194,13 +195,14 @@ void EditorVewportTranslationMode::mouseReleaseEvent(QMouseEvent* event)
 	}
 }
 
-void EditorVewportTranslationMode::DrawImguI()
+void EditorViewportTransformMode::DrawImguI()
 {
 	ImGuiIO& io = ImGui::GetIO();
 	ImGuizmo::SetRect(0, 0, io.DisplaySize.x, io.DisplaySize.y);
 
 	FlexKit::CameraComponent::GetComponent().GetCamera(viewportCamera).UpdateMatrices();
 	auto& camera					= FlexKit::CameraComponent::GetComponent().GetCamera(viewportCamera);
+	double4 cameraPOS				= FlexKit::GetPositionW(camera.Node);
 	const float4x4_GPU view			= camera.View;
 	const float4x4_GPU projection	= camera.Proj;
 	const float4x4_GPU grid			= float4x4{
@@ -226,16 +228,16 @@ void EditorVewportTranslationMode::DrawImguI()
 			auto& gameObject		= viewportObject->gameObject;
 
 			float4x4 initial	= (float4x4)GetWT(gameObject);
-			float4x4 wt			= initial.Transpose();
-			float4x4 delta		= float4x4::Identity();
+			float4x4_GPU wt_t	= initial;
+			float4x4_GPU delta	= float4x4::Identity();
 
-			if (ImGuizmo::Manipulate(view, projection, manipulatorState, mode, wt, delta))
+			if (ImGuizmo::Manipulate(view, projection, manipulatorState, mode, (float*)&wt_t, (float*)&delta))
 			{
-				auto translation = wt[3];
-				wt[0][3] = translation[0];
-				wt[1][3] = translation[1];
-				wt[2][3] = translation[2];
-				/*
+				//auto translation = wt[3];
+				//wt[0][3] = translation[0];
+				//wt[1][3] = translation[1];
+				//wt[2][3] = translation[2];
+				
 				auto& object = GetCurrentState();
 				if (object.stateID != GetTypeGUID(TransformOP) || object.userID != viewportObject->objectID)
 				{
@@ -243,30 +245,33 @@ void EditorVewportTranslationMode::DrawImguI()
 						.stateID	= GetTypeGUID(TransformOP),
 						.userID		= viewportObject->objectID,
 
-						.undo = [initial, &gameObject]()
-						{
-							const std::string text = fmt::format("\nWT\n{}, {}, {}, {}, \n{}, {}, {}, {}, \n{}, {}, {}, {},\n{}, {}, {}, {} ]\n",
-								initial[0][0], initial[0][1], initial[0][2], initial[0][3],
-								initial[1][0], initial[1][1], initial[1][2], initial[1][3],
-								initial[2][0], initial[2][1], initial[2][2], initial[2][3],
-								initial[3][0], initial[3][1], initial[3][2], initial[3][3]);
+						.undo = 
+						    [initial, &gameObject]()
+						    {
+							    const std::string text = fmt::format("\nWT\n{}, {}, {}, {}, \n{}, {}, {}, {}, \n{}, {}, {}, {},\n{}, {}, {}, {} ]\n",
+								    initial[0][0], initial[0][1], initial[0][2], initial[0][3],
+								    initial[1][0], initial[1][1], initial[1][2], initial[1][3],
+								    initial[2][0], initial[2][1], initial[2][2], initial[2][3],
+								    initial[3][0], initial[3][1], initial[3][2], initial[3][3]);
 
-							fmt::print("Undoing Transform, previous WT: \n{}\n", text);
+							    fmt::print("Undoing Transform, previous WT: \n{}\n", text);
 
-							FlexKit::SetWT(gameObject, initial);
-						},
-						.redo = [wt, &gameObject]()
-						{
-							const std::string text = fmt::format("\nWT\n{}, {}, {}, {}, \n{}, {}, {}, {}, \n{}, {}, {}, {},\n{}, {}, {}, {} ]\n",
-								wt[0][0], wt[0][1], wt[0][2], wt[0][3],
-								wt[1][0], wt[1][1], wt[1][2], wt[1][3],
-								wt[2][0], wt[2][1], wt[2][2], wt[2][3],
-								wt[3][0], wt[3][1], wt[3][2], wt[3][3]);
+							    FlexKit::SetWT(gameObject, (double4x4)initial);
+						    },
+						.redo = 
+						    [wt_t, &gameObject]()
+						    {
+								float4x4 wt = wt_t;
+							    const std::string text = fmt::format("\nWT\n{}, {}, {}, {}, \n{}, {}, {}, {}, \n{}, {}, {}, {},\n{}, {}, {}, {} ]\n",
+								    wt[0][0], wt[0][1], wt[0][2], wt[0][3],
+								    wt[1][0], wt[1][1], wt[1][2], wt[1][3],
+								    wt[2][0], wt[2][1], wt[2][2], wt[2][3],
+								    wt[3][0], wt[3][1], wt[3][2], wt[3][3]);
 
-							fmt::print("Undoing Transform, previous WT: \n{}\n", text);
+							    fmt::print("Undoing Transform, previous WT: \n{}\n", text);
 
-							SetWT(gameObject, wt);
-						}
+							    SetWT(gameObject, (double4x4)wt);
+						    }
 					};
 					PushState(std::move(state));
 				}
@@ -274,8 +279,10 @@ void EditorVewportTranslationMode::DrawImguI()
 						object.userID == viewportObject->objectID)
 				{
 					GetCurrentState().redo =
-						[&gameObject, wt]()
+						[&gameObject, wt_t]()
 						{
+							float4x4 wt = wt_t;
+
 							const std::string text = fmt::format("\nWT\n{}, {}, {}, {}, \n{}, {}, {}, {}, \n{}, {}, {}, {},\n{}, {}, {}, {} ]\n",
 								wt[0][0], wt[0][1], wt[0][2], wt[0][3],
 								wt[1][0], wt[1][1], wt[1][2], wt[1][3],
@@ -284,29 +291,30 @@ void EditorVewportTranslationMode::DrawImguI()
 
 							fmt::print("Undoing Transform, previous WT: \n{}\n", text);
 
-							FlexKit::SetWT(gameObject, wt.Transpose());
+							FlexKit::SetWT(gameObject, (double4x4)wt);
 						};
 				}
-				*/
 
-				SetWT(gameObject, (double4x4)wt.Transpose());
+				float4x4 wt = wt_t;
+				auto t = GetTranslation(wt);
+				SetWT(gameObject, (double4x4)wt);
 			}
 
+			float4x4 wt = wt_t;
 			const std::string text = fmt::format("\nWT\n{}, {}, {}, {}, \n{}, {}, {}, {}, \n{}, {}, {}, {},\n{}, {}, {}, {} ]\n",
 										wt[0][0], wt[0][1], wt[0][2], wt[0][3],
 										wt[1][0], wt[1][1], wt[1][2], wt[1][3],
 										wt[2][0], wt[2][1], wt[2][2], wt[2][3],
 										wt[3][0], wt[3][1], wt[3][2], wt[3][3]);
 
-			if (1)
-			{
-				if (ImGui::Begin("Transform", nullptr, ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize)) {
-					ImGui::SetWindowPos({ 0, 0 });
-					ImGui::SetWindowSize({400, 400});
-					ImGui::Text(text.c_str());
-				}
-				ImGui::End();
+#ifdef _DEBUG
+			if (ImGui::Begin("Transform", nullptr, ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize)) {
+				ImGui::SetWindowPos({ 0, 0 });
+				ImGui::SetWindowSize({400, 400});
+				ImGui::Text(text.c_str());
 			}
+			ImGui::End();
+#endif
 		}
 	}
 }
@@ -315,7 +323,7 @@ void EditorVewportTranslationMode::DrawImguI()
 /************************************************************************************************/
 
 
-EditorVewportSelectionMode::EditorVewportSelectionMode(
+EditorViewportSelectionMode::EditorViewportSelectionMode(
 	SelectionContext&				IN_selection,
 	std::shared_ptr<ViewportScene>&	IN_scene,
 	DXRenderWindow*					IN_window,
@@ -326,7 +334,7 @@ EditorVewportSelectionMode::EditorVewportSelectionMode(
 		scene			{ IN_scene		} {}
 
 
-void EditorVewportSelectionMode::mousePressEvent(QMouseEvent* event)
+void EditorViewportSelectionMode::mousePressEvent(QMouseEvent* event)
 {
 	if (event->button() == Qt::MouseButton::LeftButton)
 	{
@@ -396,7 +404,7 @@ void EditorVewportSelectionMode::mousePressEvent(QMouseEvent* event)
 /************************************************************************************************/
 
 
-void EditorVewportSelectionMode::DrawImguI()
+void EditorViewportSelectionMode::DrawImguI()
 {
 	if (ImGui::Begin("SelectionMode", nullptr, ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize)) {
 		ImGui::SetWindowPos({ 0, 0 });
@@ -409,22 +417,22 @@ void EditorVewportSelectionMode::DrawImguI()
 /************************************************************************************************/
 
 
-EditorVewportPanMode::EditorVewportPanMode(
+EditorViewportPanMode::EditorViewportPanMode(
 	SelectionContext&				IN_selection,
 	std::shared_ptr<ViewportScene>&	IN_scene,
-	DXRenderWindow*					IN_window,
-	FlexKit::CameraHandle			IN_camera,
+	EditorViewport&					IN_viewport,
 	FlexKit::ImGUIIntegrator&		IN_hud,
 	ViewportMode_ptr				IN_previous) :
 		hud					{ IN_hud		},
 		selectionContext	{ IN_selection	},
 		scene				{ IN_scene		},
-		viewportCamera		{ IN_camera		},
-		renderWindow		{ IN_window		},
-		previous			{ IN_previous }  {}
+		viewportCamera		{ IN_viewport.GetViewportCamera()	},
+		renderWindow		{ IN_viewport.GetRenderWindow()		},
+		previous			{ IN_previous }, 
+        viewport			{ &IN_viewport } {}
 
 
-void EditorVewportPanMode::keyPressEvent(QKeyEvent* event)
+void EditorViewportPanMode::keyPressEvent(QKeyEvent* event)
 {
 	auto keyCode = event->key();
 
@@ -458,7 +466,7 @@ void EditorVewportPanMode::keyPressEvent(QKeyEvent* event)
 }
 
 
-void EditorVewportPanMode::mouseMoveEvent(QMouseEvent* event)
+void EditorViewportPanMode::mouseMoveEvent(QMouseEvent* event)
 {
 	const auto screen	= QGuiApplication::screenAt(event->pos());
 	if (!screen)
@@ -515,8 +523,14 @@ void EditorVewportPanMode::mouseMoveEvent(QMouseEvent* event)
 			const float x		= float(deltaPosition[0]);
 			const float y		= float(deltaPosition[1]);
 
-			FlexKit::Yaw(node, x / 1000.0f);
-			FlexKit::Pitch(node, y / 1000.0f);
+			auto& rotations = viewport->GetCameraRotation();
+
+			// TODO: Figure out a better factor than a constant of 1000
+			rotations.yaw	+= 360 * (x / 1000.0f);
+			rotations.pitch	+= 360 * (y / 1000.0f);
+
+			//FlexKit::Yaw(node, x / 1000.0f);
+			//FlexKit::Pitch(node, y / 1000.0f);
 
 			MarkCameraDirty(viewportCamera);
 
@@ -526,7 +540,7 @@ void EditorVewportPanMode::mouseMoveEvent(QMouseEvent* event)
 }
 
 
-void EditorVewportPanMode::mousePressEvent(QMouseEvent* event)
+void EditorViewportPanMode::mousePressEvent(QMouseEvent* event)
 {
 	const auto screen = QGuiApplication::screenAt(event->pos());
 	if (!screen)
@@ -551,7 +565,7 @@ void EditorVewportPanMode::mousePressEvent(QMouseEvent* event)
 }
 
 
-void EditorVewportPanMode::mouseReleaseEvent(QMouseEvent* event)
+void EditorViewportPanMode::mouseReleaseEvent(QMouseEvent* event)
 {
 	const auto screen = QGuiApplication::screenAt(event->pos());
 	if (!screen)
@@ -578,7 +592,7 @@ void EditorVewportPanMode::mouseReleaseEvent(QMouseEvent* event)
 }
 
 
-void EditorVewportPanMode::wheelEvent(QWheelEvent* event)
+void EditorViewportPanMode::wheelEvent(QWheelEvent* event)
 {
 	const auto node	= FlexKit::GetCameraNode(viewportCamera);
 	const auto q	= FlexKit::GetOrientation(node);
@@ -588,16 +602,14 @@ void EditorVewportPanMode::wheelEvent(QWheelEvent* event)
 }
 
 
-void EditorVewportPanMode::DrawImguI()
+void EditorViewportPanMode::DrawImguI()
 {
 	if (previous)
 		previous->DrawImguI();
 	else
 	{
-		auto h = renderWindow->size().height()	* 1.25f;
-		auto w = renderWindow->size().width()	* 1.25f;
-		const auto WH = renderWindow->WH();
-		ImGui::SetNextWindowPos({ (float)w - 400, 0 });
+		const uint2 WH = renderWindow->WH();
+		ImGui::SetNextWindowPos({ (float)WH.x - 400, 0 });
 		ImGui::SetNextWindowSize({ 400, 400 });
 
 		if (ImGui::Begin("Pan", nullptr, ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoDecoration)){
@@ -609,7 +621,7 @@ void EditorVewportPanMode::DrawImguI()
 }
 
 
-void EditorVewportPanMode::Draw(FlexKit::UpdateDispatcher& dispatcher, FlexKit::FrameGraph& frameGraph, FlexKit::ResourceHandle renderTarget, FlexKit::ResourceHandle depthBuffer)
+void EditorViewportPanMode::Draw(FlexKit::UpdateDispatcher& dispatcher, FlexKit::FrameGraph& frameGraph, FlexKit::ResourceHandle renderTarget, FlexKit::ResourceHandle depthBuffer)
 {
 	if (previous)
 		previous->Draw(dispatcher, frameGraph, renderTarget, depthBuffer);
@@ -819,6 +831,7 @@ EditorViewport::EditorViewport(EditorRenderer& IN_renderer, SelectionContext& IN
 			auto& materials = FlexKit::MaterialComponent::GetComponent();
 			auto material = materials.CreateMaterial();
 
+			materials.Add2Pass(material, GBufferStaticPassID);
 			materials.Add2Pass(material, FlexKit::PassHandle{ GetCRCGUID(PBR_CLUSTERED_DEFERRED) });
 			materials.Add2Pass(material, FlexKit::PassHandle{ GetCRCGUID(SHADOWMAPPASS) });
 			materials.AddRef(material);
@@ -1137,6 +1150,15 @@ void EditorViewport::ClearSelection()
 /************************************************************************************************/
 
 
+EditorRenderer& EditorViewport::GetRenderer()
+{
+    return renderer;
+}
+
+
+/************************************************************************************************/
+
+
 FlexKit::ImGUIIntegrator& EditorViewport::GetHUD()
 {
 	return *renderer.framework.debugUI;
@@ -1186,6 +1208,24 @@ FlexKit::CameraHandle EditorViewport::GetViewportCamera() const noexcept
 /************************************************************************************************/
 
 
+DXRenderWindow* EditorViewport::GetRenderWindow() noexcept
+{
+	return renderWindow;
+}
+
+
+/************************************************************************************************/
+
+
+ViewportCameraRotation& EditorViewport::GetCameraRotation() noexcept
+{
+	return cameraRotation;
+}
+
+
+/************************************************************************************************/
+
+
 void EditorViewport::keyPressEvent(QKeyEvent* evt)
 {
 	if (!scene)
@@ -1203,7 +1243,7 @@ void EditorViewport::keyPressEvent(QKeyEvent* evt)
 				mode.back()->keyPressEvent(evt);
 			else if (mode.size() == 0 || !(mode.size() && mode.back()->GetModeID() != TranslationModeID))
 			{
-				auto _ptr = std::make_shared<EditorVewportTranslationMode>(selectionContext, renderWindow, *this, viewportCamera, *renderer.framework.debugUI);
+				auto _ptr = std::make_shared<EditorViewportTransformMode>(selectionContext, renderWindow, *this, viewportCamera, *renderer.framework.debugUI);
 				_ptr->manipulatorState = op;
 				mode.emplace_back(std::static_pointer_cast<IEditorViewportMode>(_ptr));
 			}
@@ -1222,7 +1262,7 @@ void EditorViewport::keyPressEvent(QKeyEvent* evt)
 			mode.pop_back();
 		else if(mode.size() == 0 || !(mode.size() && mode.back()->GetModeID() != VewportSelectionModeID))
 			mode.emplace_back(std::static_pointer_cast<IEditorViewportMode>(
-				std::make_shared<EditorVewportSelectionMode>(selectionContext, scene, renderWindow, viewportCamera)));
+				std::make_shared<EditorViewportSelectionMode>(selectionContext, scene, renderWindow, viewportCamera)));
 	}	break;
 	case Qt::Key_W:
 		setManipulator(ImGuizmo::OPERATION::TRANSLATE);
@@ -1381,17 +1421,15 @@ void EditorViewport::Render(FlexKit::UpdateDispatcher& dispatcher, double dT, Fl
 			!(mode.size() && mode.back()->GetModeID() == VewportPanModeID))
 	{
 		mode.emplace_back(std::static_pointer_cast<IEditorViewportMode>(
-			std::make_shared<EditorVewportPanMode>(selectionContext, scene, renderWindow, viewportCamera, *renderer.framework.debugUI, mode.size() ? mode.back() : nullptr)));
+			std::make_shared<EditorViewportPanMode>(selectionContext, scene, *this, *renderer.framework.debugUI, mode.size() ? mode.back() : nullptr)));
 	}
 	
-
-	auto h = renderWindow->size().height();
-	auto w = renderWindow->size().width();
-	const auto WH			= uint2{ w, h } * 1.25;//frameGraph.GetRenderSystem().GetTextureWH(renderTarget);
+	const auto scaling		= renderWindow->GetDPIScaling();
+	const auto WH			= frameGraph.GetRenderSystem().GetResourceWH(renderTarget);
 	QPoint globalCursorPos	= QCursor::pos();
 	auto localPosition		= renderWindow->mapFromGlobal(globalCursorPos);
-	const auto scaling		= renderWindow->GetDPIScaling();
 
+	renderer.framework.debugUI->SetDPI(scaling);
 	renderer.framework.debugUI->Update({ (float)localPosition.x() * scaling, (float)localPosition.y() * scaling }, WH, dispatcher, dT);
 	
 	ImGui::NewFrame();
@@ -1407,6 +1445,18 @@ void EditorViewport::Render(FlexKit::UpdateDispatcher& dispatcher, double dT, Fl
 	{
 		allocator.clear();
 
+		// Update camera
+		cameraRotation.yaw		= fmodf(cameraRotation.yaw, 360);
+		cameraRotation.pitch	= fmodf(cameraRotation.pitch, 360);
+		cameraRotation.roll		= fmodf(cameraRotation.roll, 360);
+
+		auto cameraOrientation = 
+		            FlexKit::Quaternion{ 0.0f, cameraRotation.yaw, 0.0f } *
+		            FlexKit::Quaternion{ cameraRotation.pitch, 0.0f, 0.0f } *
+		            FlexKit::Quaternion{ 0.0f, 0.0f, cameraRotation.roll};
+		SetOrientation(GetCameraNode(viewportCamera), cameraOrientation);
+
+		// Queue updates
 		auto& physXUpdate		= renderer.UpdatePhysx(dispatcher, dT);
 		auto& transforms		= QueueTransformUpdateTask(dispatcher);
 		auto& cameras			= FlexKit::CameraComponent::GetComponent().QueueCameraUpdate(dispatcher);
@@ -1451,7 +1501,7 @@ void EditorViewport::Render(FlexKit::UpdateDispatcher& dispatcher, double dT, Fl
 
 		auto drawSceneRes = renderer.worldRender.DrawScene(dispatcher, frameGraph, sceneDesc, targets, FlexKit::SystemAllocator, allocator);
 
-#if 0
+#if 1
 		EditorViewport::DrawSceneOverlay_Desc desc{
 			.brushes		= drawSceneRes.passes.GetData().solid,
 			.lights			= drawSceneRes.pointLights,
@@ -1460,10 +1510,10 @@ void EditorViewport::Render(FlexKit::UpdateDispatcher& dispatcher, double dT, Fl
 			.allocator		= allocator
 		};
 
-		//DrawSceneOverlays(dispatcher, frameGraph, desc);
+		DrawSceneOverlays(dispatcher, frameGraph, desc);
 
-		//if (mode.size())
-		//	mode.back()->Draw(dispatcher, frameGraph, renderTarget, depthBuffer.Get());
+		if (mode.size())
+			mode.back()->Draw(dispatcher, frameGraph, renderTarget, depthBuffer.Get());
 
 #if 0
 		renderer.textureEngine.TextureFeedbackPass(
@@ -1494,7 +1544,6 @@ void EditorViewport::Render(FlexKit::UpdateDispatcher& dispatcher, double dT, Fl
 
 void EditorViewport::DrawSceneOverlays(UpdateDispatcher& Dispatcher, FrameGraph& frameGraph, EditorViewport::DrawSceneOverlay_Desc& desc)
 {
-	return;
 	if (!isVisible())
 		return;
 
@@ -1519,8 +1568,8 @@ void EditorViewport::DrawSceneOverlays(UpdateDispatcher& Dispatcher, FrameGraph&
 		[&, viewportCamera = viewportCamera](DrawOverlay& data, FlexKit::ResourceHandler& resources, FlexKit::IDirectContext& ctx, auto& allocator)
 		{
 			ctx.BeginEvent_DEBUG("Editor HUD");
-			static const auto* drawLinePSO		= resources.GetPipelineState(DRAW_LINE3D_PSO, allocator);
-			static const auto& descSetLayout	= drawLinePSO->GetDescriptorSetLayout(0);
+			const auto* drawLinePSO		= resources.GetPipelineState(DRAW_LINE3D_PSO, allocator);
+			const auto& descSetLayout	= drawLinePSO->GetDescriptorSetLayout(0);
 			struct Vertex
 			{
 				float3 Position;
@@ -1532,13 +1581,6 @@ void EditorViewport::DrawSceneOverlays(UpdateDispatcher& Dispatcher, FrameGraph&
 
 			auto& visibilityComponent = SceneVisibilityComponent::GetComponent();
 			auto& pointLightComponent = LightComponent::GetComponent();
-
-			DescriptorSet descHeap;
-			descHeap.Init(
-				ctx,
-				descSetLayout,
-				allocator);
-			descHeap.NullFill(ctx);
 
 			ctx.SetPipelineState(drawLinePSO);
 
@@ -1570,12 +1612,6 @@ void EditorViewport::DrawSceneOverlays(UpdateDispatcher& Dispatcher, FrameGraph&
 
 			ctx.SetInputPrimitive(INPUTPRIMITIVELINELIST);
 
-			ctx.SetGraphicsDescriptorSet(0, descHeap);
-
-			ctx.NullGraphicsConstantBufferView(3);
-			ctx.NullGraphicsConstantBufferView(4);
-			ctx.NullGraphicsConstantBufferView(5);
-			ctx.NullGraphicsConstantBufferView(6);
 
 			struct PassConstants {
 				FlexKit::float4x4_GPU x = FlexKit::float4x4::Identity();
@@ -1585,12 +1621,14 @@ void EditorViewport::DrawSceneOverlays(UpdateDispatcher& Dispatcher, FrameGraph&
 				FlexKit::AlignedSize<FlexKit::Camera::ConstantBuffer>() + 
 				FlexKit::AlignedSize<PassConstants>());
 			
-			FlexKit::ConstantBufferDataSet cameraConstants	{ FlexKit::GetCameraConstants(viewportCamera), constantBuffer };
+			Camera::ConstantBuffer cameraConstants = FlexKit::GetCameraConstants(viewportCamera);
+
+			FlexKit::ConstantBufferDataSet cameraCBS		{ cameraConstants, constantBuffer };
 			FlexKit::ConstantBufferDataSet passConstants	{ passConstantData, constantBuffer };
 
 			auto selection = selectionContext.GetSelectionType() == ViewportObjectList_ID ? selectionContext.GetSelection<ViewportSelection>() : ViewportSelection{};
 
-			ctx.SetGraphicsConstantBufferView(1, cameraConstants);
+			ctx.SetGraphicsConstantBufferView(1, cameraCBS);
 
 			// Draw Point Lights
 			if(lightOverlay)

@@ -68,7 +68,47 @@ namespace dx_Internal
 		auto& dxRS = static_cast<dxRenderSystem&>(dxRenderSystem::GetInstance());
 		ID3D12Resource* apiResource = dxRS._CreateVertexBufferDeviceResource(byteSize, true);
 
-		SETDEBUGNAME(apiResource, "VertexBuffer");
+		switch (type)
+		{
+			case VERTEXBUFFER_TYPE::COLOR:
+				SETDEBUGNAME(apiResource, "COLOR");	break;
+			case VERTEXBUFFER_TYPE::NORMAL:
+				SETDEBUGNAME(apiResource, "NORMAL"); break;
+			case VERTEXBUFFER_TYPE::TANGENT:
+				SETDEBUGNAME(apiResource, "TANGENT"); break;
+			case VERTEXBUFFER_TYPE::UV:
+				SETDEBUGNAME(apiResource, "UV"); break;
+			case VERTEXBUFFER_TYPE::POSITION:
+				SETDEBUGNAME(apiResource, "POSITION"); break;
+			case VERTEXBUFFER_TYPE::COMBINED:
+				SETDEBUGNAME(apiResource, "COMBINED"); break;
+			case VERTEXBUFFER_TYPE::PACKED:
+				SETDEBUGNAME(apiResource, "PACKED"); break;
+			case VERTEXBUFFER_TYPE::PACKEDANIMATION:
+				SETDEBUGNAME(apiResource, "PACKEDANIMATION"); break;
+			case VERTEXBUFFER_TYPE::INDEX:
+				SETDEBUGNAME(apiResource, "INDEX");	break;
+			case VERTEXBUFFER_TYPE::FACESIZE:
+				SETDEBUGNAME(apiResource, "FACESIZE"); break;
+			case VERTEXBUFFER_TYPE::ANIMATION1:
+				SETDEBUGNAME(apiResource, "ANIMATION1"); break;
+			case VERTEXBUFFER_TYPE::ANIMATION2:
+				SETDEBUGNAME(apiResource, "ANIMATION2"); break;
+			case VERTEXBUFFER_TYPE::ANIMATION3:
+				SETDEBUGNAME(apiResource, "ANIMATION3"); break;
+			case VERTEXBUFFER_TYPE::ANIMATION4:
+				SETDEBUGNAME(apiResource, "ANIMATION4"); break;
+			case VERTEXBUFFER_TYPE::MORPHTARGETPOS:
+				SETDEBUGNAME(apiResource, "MORPHTARGETPOS"); break;
+			case VERTEXBUFFER_TYPE::MORPHTARGETNORMAL:
+				SETDEBUGNAME(apiResource, "MORPHTARGETNORMAL");	break;
+			case VERTEXBUFFER_TYPE::MORPHTARGETTANGENT:
+				SETDEBUGNAME(apiResource, "MORPHTARGETTANGENT"); break;
+			case VERTEXBUFFER_TYPE::USERTYPEBEGIN:
+				SETDEBUGNAME(apiResource, "USERTYPEBEGIN");	break;
+			case VERTEXBUFFER_TYPE::UNKNOWN:
+				SETDEBUGNAME(apiResource, "UNKNOWN");break;
+		}
 
 		auto idx = buffers.emplace_back(
 			BuffEntry{

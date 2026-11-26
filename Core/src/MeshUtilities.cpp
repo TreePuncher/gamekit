@@ -101,8 +101,10 @@ namespace FlexKit
 						[&](const FaceToken& face)
 						{
 							// TODO: A real algo for handling concave faces. This is just bad
-							for(uint i = 0; i < face.vertexIds.size() - 2; i++)
-								tris.push_back({ face.vertexIds[i + 0], face.vertexIds[i + 1], face.vertexIds[i + 2] });
+						    //tris.push_back({ 
+						    //    face.vertexIds[0], 
+						    //    face.vertexIds[1], 
+						    //    face.vertexIds[2] });
 						}
 					},
 					token);

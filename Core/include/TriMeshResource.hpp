@@ -42,8 +42,8 @@ namespace FlexKit
 			};
 
 			static_vector<VertexBufferView*>	views;
-			IVertexBufferSet*					bufferSet;
-			ResourceHandle						blAS = InvalidHandle; // TODO(Wrap this type)
+			IVertexBufferSet*					bufferSet	= nullptr;
+			ResourceHandle						blAS		= InvalidHandle; // TODO(Wrap this type)
 
 			std::atomic<LOD_State>		state   = LOD_State::Unloaded;
 			static_vector<SubMesh, 32>	subMeshes;

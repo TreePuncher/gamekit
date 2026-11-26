@@ -11,15 +11,17 @@
 #include "EditorTextureViewer.hpp"
 #include "EditorResourceBrowserWidget.hpp"
 
+#include "EditorViewport.hpp"
+
 
 /************************************************************************************************/
 
 
 using namespace std;
 
-ResourceBrowserWidget::ResourceBrowserWidget(EditorProject& IN_project, EditorRenderer& IN_renderer, QWidget *parent) :
+ResourceBrowserWidget::ResourceBrowserWidget(EditorProject& IN_project, EditorViewport& IN_viewport, QWidget *parent) :
 	QWidget		{ parent },
-	renderer	{ IN_renderer },
+	viewport	{ IN_viewport },
 	menuBar		{ new QMenuBar{ this } },
 	timer		{ new QTimer{ this }},
 	project		{ IN_project }
@@ -33,7 +35,6 @@ ResourceBrowserWidget::ResourceBrowserWidget(EditorProject& IN_project, EditorRe
 	table->setColumnCount(4);
 	table->setSelectionBehavior(QAbstractItemView::SelectRows);
 	table->setSelectionMode(QAbstractItemView::SelectionMode::ContiguousSelection);
-
 
 	connect(table, &QTableWidget::cellChanged, this, &ResourceBrowserWidget::OnCellChange);
 	connect(timer, &QTimer::timeout, this, &ResourceBrowserWidget::Update);
@@ -57,8 +58,10 @@ ResourceBrowserWidget::ResourceBrowserWidget(EditorProject& IN_project, EditorRe
 			scene->ID			= "NewScene";
 			editorScene->name	= "NewScene";
 
-			IN_project.AddScene(editorScene);
-			IN_project.AddResource(std::static_pointer_cast<FlexKit::iResource>(scene));
+			project.AddScene(editorScene);
+			project.AddResource(std::static_pointer_cast<FlexKit::iResource>(scene));
+
+			viewport.SetScene(editorScene, project);
 		});
 
 	auto* deleteHotKey = new QShortcut{ QKeySequence::Delete, this };
