@@ -340,7 +340,7 @@ void EditorViewportTransformMode::DrawImguI()
 										wt[2][0], wt[2][1], wt[2][2], wt[2][3],
 										wt[3][0], wt[3][1], wt[3][2], wt[3][3]);
 
-#ifdef _DEBUG
+#if 0
 			if (ImGui::Begin("Transform", nullptr, ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize)) {
 				ImGui::SetWindowPos({ 0, 0 });
 				ImGui::SetWindowSize({400, 400});
@@ -531,9 +531,6 @@ void EditorViewportPanMode::mouseMoveEvent(QMouseEvent* event)
 			// TODO: Figure out a better factor than a constant of 1000
 			rotations.yaw	+= 360 * (x / 1000.0f);
 			rotations.pitch	+= 360 * (y / 1000.0f);
-
-			//FlexKit::Yaw(node, x / 1000.0f);
-			//FlexKit::Pitch(node, y / 1000.0f);
 
 			MarkCameraDirty(viewportCamera);
 

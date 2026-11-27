@@ -1,7 +1,6 @@
 #include "PCH.hpp"
 #include <qpushbutton.h>
 #include <EditorResourceIDs.hpp>
-
 #include "EditorResourcePickerDialog.hpp"
 
 /************************************************************************************************/
@@ -25,7 +24,9 @@ EditorResourcePickerDialog::EditorResourcePickerDialog(ResourceID_t resourceType
 		ui.listWidget->addItem(resource->resource->GetResourceID().c_str());
 
 	connect(
-		ui.listWidget, &QListWidget::itemDoubleClicked,
+		ui.listWidget, 
+		&QListWidget::itemDoubleClicked,
+		this, 
 		[&](QListWidgetItem* item)
 		{
 			if (item == nullptr)
@@ -38,10 +39,12 @@ EditorResourcePickerDialog::EditorResourcePickerDialog(ResourceID_t resourceType
 				onAccept(resource);
 
 			close();
-		});
+		}, 
+		Qt::SingleShotConnection);
 
 	connect(
 		ui.acceptButton, &QPushButton::pressed,
+		this,
 		[&]()
 		{
 			auto item = ui.listWidget->currentItem();
@@ -56,14 +59,18 @@ EditorResourcePickerDialog::EditorResourcePickerDialog(ResourceID_t resourceType
 				onAccept(resource);
 
 			close();
-		});
+		}, 
+		Qt::SingleShotConnection);
 
 	connect(
-		ui.cancelButton, &QPushButton::pressed,
+		ui.cancelButton, 
+		&QPushButton::pressed,
+		this,
 		[&]()
 		{
 			close();
-		});
+		}, 
+		Qt::SingleShotConnection);
 }
 
 
@@ -86,7 +93,7 @@ void EditorResourcePickerDialog::OnSelection(OnSelectionCallback callback)
 
 /**********************************************************************
 
-Copyright (c) 2021 - 2023 Robert May
+Copyright (c) 2021 - 2026 Robert May
 
 Permission is hereby granted, free of charge, to any person obtaining a
 copy of this software and associated documentation files (the "Software"),
