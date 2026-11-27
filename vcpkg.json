@@ -104,10 +104,15 @@
             "platform": "linux"
         }
     ],
-  "builtin-baseline": "b216ddff25a1f432870e6c340ce79357049ef86e",
-  "configuration": {
-    "overlay-ports": [
-      "overlay-ports/dbus"
-    ]
+    "overrides": [
+    {
+      "name": "tinygltf",
+      "version": "2.9.7"
+    } ],
+    "builtin-baseline": "b216ddff25a1f432870e6c340ce79357049ef86e",
+    "configuration": {
+        "overlay-ports": [
+        "overlay-ports/dbus"
+        ]
   }
 }
