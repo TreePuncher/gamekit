@@ -241,6 +241,7 @@ namespace FlexKit
 	void		Roll(GameObject& go, float theta);
 	void		Rotate(GameObject& go, const Quaternion& q);
 
+	void		Scale(GameObject&, const float3&);
 
 	Quaternion	GetOrientation(GameObject& go);
 	Quaternion	GetOrientationLocal(GameObject& go);

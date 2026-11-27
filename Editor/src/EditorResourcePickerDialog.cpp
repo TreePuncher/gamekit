@@ -25,6 +25,22 @@ EditorResourcePickerDialog::EditorResourcePickerDialog(ResourceID_t resourceType
 		ui.listWidget->addItem(resource->resource->GetResourceID().c_str());
 
 	connect(
+		ui.listWidget, &QListWidget::itemDoubleClicked,
+		[&](QListWidgetItem* item)
+		{
+			if (item == nullptr)
+				return;
+
+			auto idx = ui.listWidget->indexFromItem(item);
+			ProjectResource_ptr resource = filteredResources[idx.row()];
+
+			if (onAccept)
+				onAccept(resource);
+
+			close();
+		});
+
+	connect(
 		ui.acceptButton, &QPushButton::pressed,
 		[&]()
 		{
@@ -39,7 +55,7 @@ EditorResourcePickerDialog::EditorResourcePickerDialog(ResourceID_t resourceType
 			if(onAccept)
 				onAccept(resource);
 
-			delete this;
+			close();
 		});
 
 	connect(

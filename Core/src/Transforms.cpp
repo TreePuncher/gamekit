@@ -575,7 +575,7 @@ namespace FlexKit
 		float4x4 wt = (float4x4)GetWT(FlexKit::GetParentNode(node));
 		LT_Entry Local(GetLocal(node));
 
-		const auto tmp2 = Matrix2Quat(wt);
+		const auto tmp2 = Matrix2Quat(wt).Conjugate();
 
 		Local.R = in * tmp2;
 
@@ -1264,8 +1264,7 @@ namespace FlexKit
 			[&](SceneNodeView& node)
 			{
 				return node.SetScale(scale);
-			}
-			);
+			});
 	}
 
 
@@ -1320,6 +1319,20 @@ namespace FlexKit
 			[&](SceneNodeView& node)
 			{
 				return node.Rotate(q);
+			}
+		);
+	}
+
+
+	/************************************************************************************************/
+
+
+	void Scale(GameObject& go, const float3& s)
+	{
+		return Apply(go,
+			[&](SceneNodeView& node)
+			{
+				return node.Scale(s);
 			}
 		);
 	}

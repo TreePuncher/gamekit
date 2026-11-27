@@ -468,6 +468,33 @@ namespace FlexKit
 	/************************************************************************************************/
 
 
+	float3	ExtractScale(const float4x4& m)
+	{
+		float3 out{
+			m.Column(0).Magnitude(),
+			m.Column(1).Magnitude(),
+			m.Column(2).Magnitude(),
+		};
+
+		return out;
+	}
+	
+    
+    double3	ExtractScale(const double4x4& m)
+	{
+		double3 out{
+			m.Column(0).Magnitude(),
+			m.Column(1).Magnitude(),
+			m.Column(2).Magnitude(),
+		};
+
+		return out;
+	}
+
+
+	/************************************************************************************************/
+
+
 	float2x2 Adjugate(const float2x2& m)
 	{
 		return float2x2{

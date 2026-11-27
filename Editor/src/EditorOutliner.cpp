@@ -466,6 +466,8 @@ HierarchyItem* SceneOutliner::CreateObject(HierarchyItem* parent) noexcept
 	auto obj	= scene->CreateObject(parent != nullptr ? parent->viewportObject.get() : nullptr);
 	auto widget = treeWidget.widgetMap[obj->objectID];
 
+	SetViewportSelection(viewport.GetSelectionContext(), scene.get(), { obj });
+
 	return widget;
 }
 
@@ -545,6 +547,8 @@ void SceneOutliner::ShowContextMenu(const QPoint& point)
 
 				auto& scene			= *viewport.GetScene();
 				auto newItem		= CreateObject(parentWidget);
+
+				SetViewportSelection(viewport.GetSelectionContext(), &scene, { newItem->viewportObject });
 			});
 
 		contextMenu.exec(treeWidget.viewport()->mapToGlobal(point));

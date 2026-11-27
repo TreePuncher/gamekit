@@ -6,8 +6,8 @@ struct ObjectState
 	uint64_t stateID	= 0xffffffffffffffff;
 	uint64_t userID		= 0xffffffffffffffff;
 
-	FlexKit::TypeErasedCallable<void (), 128, 16> undo = []() {};
-	FlexKit::TypeErasedCallable<void (), 128, 16> redo = []() {};
+	FlexKit::TypeErasedCallable<void (), 256, 16> undo = []() {};
+	FlexKit::TypeErasedCallable<void (), 256, 16> redo = []() {};
 };
 
 void PushState(ObjectState&& objectState);

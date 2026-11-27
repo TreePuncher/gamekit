@@ -244,9 +244,6 @@ struct USDMeshSource : public FlexKit::Serializable<USDMeshSource, FlexKit::IMes
 
 			std::vector<FlexKit::MeshDesc> lods;
 
-			for (auto& i : faceIndexes)
-				std::print("idx: {}\n", i);
-
 			FlexKit::AABB aabb;
 			for (auto& p : points) {
 				float3 xyz{ p[0], p[1], p[2]};

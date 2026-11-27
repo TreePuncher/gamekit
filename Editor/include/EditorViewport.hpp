@@ -59,6 +59,8 @@ struct ViewportCameraRotation
 	float pitch = 0.0f;
 };
 
+
+
 class EditorViewport : public QWidget
 {
 	Q_OBJECT
@@ -73,6 +75,7 @@ public:
 
 	std::shared_ptr<ViewportScene>& GetScene();
 	SelectionContext&				GetSelectionContext();
+
 
 	void PushMode(ViewportMode_ptr newMode);
 	void PopMode();
@@ -149,6 +152,12 @@ private:
 
 	std::shared_ptr<ViewportScene>  scene;
 };
+
+
+/************************************************************************************************/
+
+
+void SetViewportSelection(SelectionContext&, ViewportScene*, const ViewportObjectList&);
 
 
 /**********************************************************************

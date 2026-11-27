@@ -4094,7 +4094,7 @@ namespace FlexKit
 		}
 
 
-		constexpr VectorType Column(const size_t columnIdx) noexcept
+		constexpr VectorType Column(const size_t columnIdx) const noexcept
 		{
 			auto gatherVector = [&]<size_t ... Sequence>(std::integer_sequence<size_t, Sequence...> sequence) -> Vect<Rows>
 			{
@@ -4303,6 +4303,9 @@ namespace FlexKit
 	double4x4	ExtractScaleRotationMatrix(const double4x4&);
 	float3		ExtractTranslationVector(const float4x4& m);
 	double3		ExtractTranslationVector(const double4x4& m);
+	float3		ExtractScale(const float4x4&);
+	double3		ExtractScale(const double4x4&);
+
 
 	float4x4	Quaternion2Matrix(const Quaternion q);
 	Quaternion	Matrix2Quat(const float4x4& M);

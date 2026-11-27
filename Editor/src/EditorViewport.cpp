@@ -14,6 +14,7 @@
 #include <QtWidgets/qmenubar.h>
 #include <QShortcut>
 #include <fmt/format.h>
+#include <print>
 
 
 /************************************************************************************************/
@@ -93,9 +94,10 @@ public:
 	CameraHandle		viewportCamera;
 	ImGUIIntegrator&	hud;
 
-	int2 previousMousePosition				= FlexKit::int2{ -160000, -160000 };
-	ImGuizmo::OPERATION manipulatorState	= ImGuizmo::OPERATION::TRANSLATE;
-	ImGuizmo::MODE mode						= ImGuizmo::MODE::LOCAL;
+	std::optional<double4x4>	initial;
+	int2						previousMousePosition	= FlexKit::int2{ -160000, -160000 };
+	ImGuizmo::OPERATION			manipulatorState		= ImGuizmo::OPERATION::TRANSLATE;
+	ImGuizmo::MODE				mode					= ImGuizmo::MODE::LOCAL;
 };
 
 
@@ -230,51 +232,63 @@ void EditorViewportTransformMode::DrawImguI()
 			auto& viewportObject	= selection.viewportObjects.front();
 			auto& gameObject		= viewportObject->gameObject;
 
-			float4x4 initial	= (float4x4)GetWT(gameObject);
-			float4x4_GPU wt_t	= initial;
-			float4x4_GPU delta	= float4x4::Identity();
+			static bool operatorInProgress = false;
+			static float3 scaleInitial{ 1, 1, 1 };
+
+			if (!initial)
+				initial = GetWT(gameObject);
+
+			float4x4_GPU wt_t		= (float4x4)initial.value();
+			float4x4_GPU delta		= float4x4::Identity();
+
 
 			if (ImGuizmo::Manipulate(view, projection, manipulatorState, mode, (float*)&wt_t, (float*)&delta))
 			{
+				if ((manipulatorState & ImGuizmo::SCALE) != 0 && !operatorInProgress)
+				{
+					scaleInitial = FlexKit::ExtractScale(initial.value());
+					operatorInProgress = true;
+				}
+
 				auto& object = GetCurrentState();
 				if (object.stateID != GetTypeGUID(TransformOP) || object.userID != viewportObject->objectID)
 				{
 					ObjectState state{
-						.stateID	= GetTypeGUID(TransformOP),
-						.userID		= viewportObject->objectID,
+						.stateID = GetTypeGUID(TransformOP),
+						.userID = viewportObject->objectID,
 
-						.undo = 
-						    [initial, &gameObject]()
-						    {
-							    const std::string text = fmt::format("\nWT\n{}, {}, {}, {}, \n{}, {}, {}, {}, \n{}, {}, {}, {},\n{}, {}, {}, {} ]\n",
-								    initial[0][0], initial[0][1], initial[0][2], initial[0][3],
-								    initial[1][0], initial[1][1], initial[1][2], initial[1][3],
-								    initial[2][0], initial[2][1], initial[2][2], initial[2][3],
-								    initial[3][0], initial[3][1], initial[3][2], initial[3][3]);
+						.undo =
+							[initial = initial.value(), &gameObject]()
+							{
+								const std::string text = fmt::format("\nWT\n{}, {}, {}, {}, \n{}, {}, {}, {}, \n{}, {}, {}, {},\n{}, {}, {}, {} ]\n",
+									initial[0][0], initial[0][1], initial[0][2], initial[0][3],
+									initial[1][0], initial[1][1], initial[1][2], initial[1][3],
+									initial[2][0], initial[2][1], initial[2][2], initial[2][3],
+									initial[3][0], initial[3][1], initial[3][2], initial[3][3]);
 
-							    fmt::print("Undoing Transform, previous WT: \n{}\n", text);
+								fmt::print("Undoing Transform, previous WT: \n{}\n", text);
 
-							    FlexKit::SetWT(gameObject, (double4x4)initial);
-						    },
-						.redo = 
-						    [wt_t, &gameObject]()
-						    {
+								FlexKit::SetWT(gameObject, (double4x4)initial);
+							},
+						.redo =
+							[wt_t, &gameObject]()
+							{
 								float4x4 wt = wt_t;
-							    const std::string text = fmt::format("\nWT\n{}, {}, {}, {}, \n{}, {}, {}, {}, \n{}, {}, {}, {},\n{}, {}, {}, {} ]\n",
-								    wt[0][0], wt[0][1], wt[0][2], wt[0][3],
-								    wt[1][0], wt[1][1], wt[1][2], wt[1][3],
-								    wt[2][0], wt[2][1], wt[2][2], wt[2][3],
-								    wt[3][0], wt[3][1], wt[3][2], wt[3][3]);
+								const std::string text = fmt::format("\nWT\n{}, {}, {}, {}, \n{}, {}, {}, {}, \n{}, {}, {}, {},\n{}, {}, {}, {} ]\n",
+									wt[0][0], wt[0][1], wt[0][2], wt[0][3],
+									wt[1][0], wt[1][1], wt[1][2], wt[1][3],
+									wt[2][0], wt[2][1], wt[2][2], wt[2][3],
+									wt[3][0], wt[3][1], wt[3][2], wt[3][3]);
 
-							    fmt::print("Undoing Transform, previous WT: \n{}\n", text);
+								fmt::print("Undoing Transform, previous WT: \n{}\n", text);
 
-							    SetWT(gameObject, (double4x4)wt);
-						    }
+								SetWT(gameObject, (double4x4)wt);
+							}
 					};
 					PushState(std::move(state));
 				}
-				else if(object.stateID == GetTypeGUID(TransformOP) &&
-						object.userID == viewportObject->objectID)
+				else if (object.stateID == GetTypeGUID(TransformOP) &&
+					object.userID == viewportObject->objectID)
 				{
 					GetCurrentState().redo =
 						[&gameObject, wt_t]()
@@ -307,9 +321,15 @@ void EditorViewportTransformMode::DrawImguI()
 				}
 				else if ((manipulatorState & ImGuizmo::OPERATION::SCALE) != 0)
 				{
-					//TODO: ADD SCALE EXTRACT!
-					FK_LOG_ERROR("TODO: ADD SCALE EXTRACT!");
+					const float3 d		= FlexKit::ExtractScale(delta);
+					const float3 scale	= scaleInitial * d;
+					FlexKit::SetScale(gameObject, scale);
 				}
+			}
+			else
+			{
+				operatorInProgress = false;
+				initial = GetWT(gameObject);
 			}
 
 			float4x4 wt = wt_t;
@@ -376,38 +396,7 @@ void EditorViewportSelectionMode::mousePressEvent(QMouseEvent* event)
 				obj.stateID == GetTypeGUID(SelectionOP))
 					return;
 
-			ViewportSelection selection;
-			selection.viewportObjects.push_back(results.front());
-			selection.scene = scene.get();
-
-			ObjectState state = {
-				.stateID	= GetTypeGUID(SelectionOP),
-				.userID		= results.front()->objectID,
-
-				.undo = [&selectionCtx = selectionCtx, prev = selectionCtx.selection, prevID = selectionCtx.type]()
-				{
-					selectionCtx.Clear(false);
-					selectionCtx.selection	= prev;
-					selectionCtx.type		= prevID;
-					selectionCtx.OnChange();
-				},
-
-				.redo = [&selectionCtx = selectionCtx, selection]()
-				{
-					selectionCtx.Clear();
-					selectionCtx.selection	= selection;
-					selectionCtx.type		= ViewportObjectList_ID;
-
-					selectionCtx.OnChange();
-				}
-			};
-
-			PushState(std::move(state));
-
-			selectionCtx.Clear(false);
-			selectionCtx.selection	= std::move(selection);
-			selectionCtx.type		= ViewportObjectList_ID;
-			selectionCtx.OnChange();
+			SetViewportSelection(selectionCtx, scene.get(), results);
 		}
 	}
 }
@@ -435,13 +424,14 @@ EditorViewportPanMode::EditorViewportPanMode(
 	EditorViewport&					IN_viewport,
 	FlexKit::ImGUIIntegrator&		IN_hud,
 	ViewportMode_ptr				IN_previous) :
-		hud					{ IN_hud		},
-		selectionContext	{ IN_selection	},
-		scene				{ IN_scene		},
+		hud					{ IN_hud							},
+		selectionContext	{ IN_selection						},
+		scene				{ IN_scene							},
 		viewportCamera		{ IN_viewport.GetViewportCamera()	},
 		renderWindow		{ IN_viewport.GetRenderWindow()		},
-		previous			{ IN_previous }, 
-        viewport			{ &IN_viewport } {}
+		previous			{ IN_previous						}, 
+        viewport			{ &IN_viewport						} {}
+
 
 
 void EditorViewportPanMode::keyPressEvent(QKeyEvent* event)
@@ -1119,6 +1109,45 @@ SelectionContext& EditorViewport::GetSelectionContext()
 	return selectionContext;
 }
 
+
+/************************************************************************************************/
+
+
+void SetViewportSelection(SelectionContext& selectionContext, ViewportScene* scene, const ViewportObjectList& selected)
+{
+	ViewportSelection selection;
+	selection.viewportObjects	= selected;
+	selection.scene				= scene;
+
+	ObjectState state = {
+		.stateID	= GetTypeGUID(SelectionOP),
+		.userID		= selected.front()->objectID,
+
+		.undo = [&selectionCtx = selectionContext, prev = selectionContext.selection, prevID = selectionContext.type]()
+		{
+			selectionCtx.Clear(false);
+			selectionCtx.selection	= prev;
+			selectionCtx.type		= prevID;
+			selectionCtx.OnChange();
+		},
+
+		.redo = [&selectionCtx = selectionContext, selection]()
+		{
+			selectionCtx.Clear();
+			selectionCtx.selection	= selection;
+			selectionCtx.type		= ViewportObjectList_ID;
+
+			selectionCtx.OnChange();
+		}
+	};
+
+	PushState(std::move(state));
+
+	selectionContext.Clear(false);
+	selectionContext.selection	= std::move(selection);
+	selectionContext.type		= ViewportObjectList_ID;
+	selectionContext.OnChange();
+}
 
 /************************************************************************************************/
 
