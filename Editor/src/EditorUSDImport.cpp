@@ -16,10 +16,13 @@
 #include <pxr/usd/usd/stage.h>
 #include <pxr/usd/usdGeom/mesh.h>
 #include <pxr/usd/usd/primRange.h>
-#include <pxr/usd/usdgeom/xform.h>
 #include <pxr/base/plug/plugin.h>
+
+#include <pxr/usd/usdgeom/metrics.h>
+#include <pxr/usd/usdGeom/xformCommonAPI.h>
 #include <pxr/usd/usdgeom/primvar.h>
 #include <pxr/usd/usdgeom/primvarsAPI.h>
+
 #include <pxr/usd/usdSkel/skeleton.h>
 
 #include <print>
@@ -196,6 +199,16 @@ struct USDMeshSource : public FlexKit::Serializable<USDMeshSource, FlexKit::IMes
 	{
 		if (auto usdStage = pxr::UsdStage::Open(sourceUSDFile); usdStage)
 		{
+			pxr::TfToken upAxis = pxr::UsdGeomGetStageUpAxis(usdStage);
+			float4x4 axisConversion = float4x4::Identity();
+
+			if (upAxis == "Z")
+				axisConversion = float4x4{
+                    1.0f, 0.0f, 0.0f, 0.0f, 
+				    0.0f, 0.0f, 1.0f, 0.0f, 
+                    0.0f, -1.0f, 0.0f, 0.0f, 
+                    0.0f, 0.0f, 0.0f, 1.0f };
+
 			std::print("Loading Geom Primitive{}\n", assetPath);
 
 			pxr::UsdPrim prim = usdStage->GetPrimAtPath(pxr::SdfPath{ assetPath });
@@ -205,7 +218,6 @@ struct USDMeshSource : public FlexKit::Serializable<USDMeshSource, FlexKit::IMes
 				fmt::print("\t{} : {}\n", attribute.GetName().GetString(), attribute.GetTypeName().GetCPPTypeName());
 
 			pxr::UsdGeomPrimvarsAPI primvarsApi{ prim };
-
 
 			auto pointsAttrib			= prim.GetAttribute(pxr::TfToken{ "points" });
 			auto UVMapAttrib			= primvarsApi.GetPrimvar(pxr::TfToken{"primvars:UVMap"});
@@ -245,25 +257,21 @@ struct USDMeshSource : public FlexKit::Serializable<USDMeshSource, FlexKit::IMes
 			std::vector<FlexKit::MeshDesc> lods;
 
 			FlexKit::AABB aabb;
-			for (auto& p : points) {
-				float3 xyz{ p[0], p[1], p[2]};
-				aabb += xyz;
-			}
+			for (auto& p : points) 
+				aabb += axisConversion * float4{ p[0], p[1], p[2], 1.0f };
 
-			FlexKit::MeshDesc mesh{
-				.tokens{ FlexKit::SystemAllocator }
-			};
+			FlexKit::MeshDesc mesh{ .tokens{ FlexKit::SystemAllocator }};
 
 			mesh.faceCount = (uint32_t)faceIndexes.size();
 
 			for (auto& p : points)
-				mesh.tokens.emplace_back(FlexKit::PointToken{ .xyz{ p[0], p[1], p[2] }});
+				mesh.tokens.emplace_back(FlexKit::PointToken{ .xyz = axisConversion * float4{ p[0], p[1], p[2], 1.0f }});
 
 			for (auto& uv : UVMaps)
 				mesh.tokens.emplace_back(FlexKit::TextureCoordinateToken{  .UV{ uv[0], uv[1] }, .index = 0 });
 
 			for (auto& n : normals)
-				mesh.tokens.emplace_back(FlexKit::NormalToken{ .normal{ n[0], n[1], n[2] }});
+				mesh.tokens.emplace_back(FlexKit::NormalToken{ .normal = axisConversion * float4{ n[0], n[1], n[2], 0.0f }});
 
 			uint32_t indexCounter = 0;
 			for (auto&& [faceIdx, f] : std::ranges::views::enumerate(faceSizes))
@@ -597,12 +605,12 @@ public:
 			{
 				USDParseContext context{ project, fileDir, threads };
 				FlexKit::WorkBarrier barrier{ threads };
-				std::print("Doing work!\n");
 
 				int32_t rows = ui.resourceImportList->rowCount();
 				for (int32_t i = 0; i < rows; i++) {
 					QComboBox*			importAction = static_cast<QComboBox*>(ui.resourceImportList->cellWidget(i, 0));
 					QTableWidgetItem*	resourcePathItem = static_cast<QTableWidgetItem*>(ui.resourceImportList->item(i, 1));
+
 
 					const EImportAction action = (EImportAction)importAction->currentIndex();
 					const std::string resourceString = resourcePathItem->data(0).toString().toStdString();

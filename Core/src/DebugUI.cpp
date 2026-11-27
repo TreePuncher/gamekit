@@ -17,61 +17,6 @@ namespace FlexKit
 
 	LoadPipelineStateRes Create_DrawImGUI(IRenderSystem& renderSystem, iAllocator& localAllocator)
 	{
-#if 0
-		auto& renderSystem = static_cast<RenderSystem&>(irs);
-
-		auto DrawRectVShader = renderSystem.LoadShader("ImGui_VS", "vs_6_0", "assets\\shaders\\imguiShaders.hlsl");
-		auto DrawRectPShader = renderSystem.LoadShader("ImGui_PS", "ps_6_0", "assets\\shaders\\imguiShaders.hlsl");
-
-		D3D12_INPUT_ELEMENT_DESC InputElements[] = {
-				{ "POSITION",	0, DXGI_FORMAT::DXGI_FORMAT_R32G32_FLOAT,	 0, 0,	D3D12_INPUT_CLASSIFICATION::D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0 },
-				{ "TEXCOORD",	0, DXGI_FORMAT::DXGI_FORMAT_R32G32_FLOAT,	 0, 8,  D3D12_INPUT_CLASSIFICATION::D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0 },
-				{ "COLOR",		0, DXGI_FORMAT::DXGI_FORMAT_R8G8B8A8_UNORM,  0, 16, D3D12_INPUT_CLASSIFICATION::D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0 },
-		};
-
-
-		D3D12_RASTERIZER_DESC		Rast_Desc	= CD3DX12_RASTERIZER_DESC	(D3D12_DEFAULT);
-		Rast_Desc.CullMode      = D3D12_CULL_MODE_NONE;
-
-		D3D12_DEPTH_STENCIL_DESC	Depth_Desc	= CD3DX12_DEPTH_STENCIL_DESC(D3D12_DEFAULT);
-		Depth_Desc.DepthFunc    = D3D12_COMPARISON_FUNC::D3D12_COMPARISON_FUNC_GREATER_EQUAL;
-		Depth_Desc.DepthEnable  = false;
-
-		D3D12_GRAPHICS_PIPELINE_STATE_DESC	PSO_Desc = {}; {
-			PSO_Desc.pRootSignature			= renderSystem.Library(ROOTLIBRARYSIG::RSDefault)->GetAPIObject();
-			PSO_Desc.VS						= Shader2ByteCode(DrawRectVShader);
-			PSO_Desc.PS						= Shader2ByteCode(DrawRectPShader);
-			PSO_Desc.RasterizerState		= Rast_Desc;
-			PSO_Desc.BlendState				= CD3DX12_BLEND_DESC(D3D12_DEFAULT);
-			PSO_Desc.SampleMask				= UINT_MAX;
-			PSO_Desc.PrimitiveTopologyType	= D3D12_PRIMITIVE_TOPOLOGY_TYPE::D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE;
-			PSO_Desc.NumRenderTargets		= 1;
-			PSO_Desc.RTVFormats[0]			= DXGI_FORMAT_R16G16B16A16_FLOAT;
-			PSO_Desc.SampleDesc.Count		= 1;
-			PSO_Desc.SampleDesc.Quality		= 0;
-			PSO_Desc.DSVFormat				= DXGI_FORMAT_D32_FLOAT;
-			PSO_Desc.InputLayout			= { InputElements, sizeof(InputElements)/sizeof(*InputElements) };
-			PSO_Desc.DepthStencilState		= Depth_Desc;
-
-			PSO_Desc.BlendState.RenderTarget[0].BlendEnable     = true;
-			PSO_Desc.BlendState.RenderTarget[0].BlendOp         = D3D12_BLEND_OP_ADD;
-
-			PSO_Desc.BlendState.RenderTarget[0].SrcBlend        = D3D12_BLEND_SRC_ALPHA;
-			PSO_Desc.BlendState.RenderTarget[0].SrcBlendAlpha   = D3D12_BLEND_SRC_ALPHA;
-
-			PSO_Desc.BlendState.RenderTarget[0].DestBlend       = D3D12_BLEND_INV_SRC_ALPHA;
-			PSO_Desc.BlendState.RenderTarget[0].DestBlendAlpha  = D3D12_BLEND_INV_SRC_ALPHA;
-		}
-
-		ID3D12PipelineState* PSO = nullptr;
-		auto HR = renderSystem.pDevice->CreateGraphicsPipelineState(&PSO_Desc, IID_PPV_ARGS(&PSO));
-		FK_ASSERT(SUCCEEDED(HR));
-
-		SETDEBUGNAME(PSO, "DrawIMGUI");
-
-		return { PSO, renderSystem.Library(ROOTLIBRARYSIG::RSDefault) };
-#endif
-
 		PipelineBuilder builder{ renderSystem, localAllocator };
 		builder.AddInputTopology(ETopology::EIT_TRIANGLE)
 			.AddInputLayout({
@@ -81,12 +26,14 @@ namespace FlexKit
 					{ "COLOR",		0, DeviceFormat::R8G8B8A8_UNORM,  0, 16,	EInputClassification::PerVertex, 0 },
 				},
 				.count = 3
-				}).
-
+			}).
 			AddVertexShader("ImGui_VS", R"(assets\shaders\imgui\imguiShaders.hlsl)").
 			AddPixelShader("ImGui_PS",  R"(assets\shaders\imgui\imguiShaders.hlsl)").
 
 			AddRenderTargetState({ .targetCount = 1, .targetFormats = { DeviceFormat::R16G16B16A16_FLOAT } }).
+            AddRasterizerState({
+				.CullMode = ECullMode::NONE
+            }).
 			AddBlendState({ .alphaToCoverageEnable = false, .independentBlendEnable = false, .renderTarget = {
 				RenderTargetStateDesc{ 
 				    .blendEnable	= true, 

@@ -310,9 +310,10 @@ void EditorViewportTransformMode::DrawImguI()
 
 				if ((manipulatorState & ImGuizmo::OPERATION::TRANSLATE) != 0)
 				{
-					float4x4 wt = delta;
-					auto t = GetTranslation(wt);
-					Translate(gameObject, t);
+					const float3 initialT	= (float3)FlexKit::ExtractTranslationVector(initial.value());
+					const float3 dT			= (float3)FlexKit::ExtractTranslationVector(delta);
+					
+				    SetWorldPosition(gameObject, initialT + dT);
 				}
 				else if ((manipulatorState & ImGuizmo::OPERATION::ROTATE) != 0)
 				{
@@ -776,6 +777,7 @@ EditorViewport::EditorViewport(EditorRenderer& IN_renderer, SelectionContext& IN
 	auto boundingBoxOverlayToggle	= viewMenu->addAction("BoundingBox Overlay");
 	auto physicsOverlayToggle		= viewMenu->addAction("Physics Overlay");
 	auto lightOverlayToggle			= viewMenu->addAction("Light Overlay");
+	auto renderModeMenu				= viewMenu->addMenu("Render Mode");
 
 	boundingBoxOverlayToggle->setCheckable(true);
 	boundingBoxOverlayToggle->setChecked(boundingBoxOverlay);
@@ -785,6 +787,9 @@ EditorViewport::EditorViewport(EditorRenderer& IN_renderer, SelectionContext& IN
 
 	lightOverlayToggle->setCheckable(true);
 	lightOverlayToggle->setChecked(lightOverlay);
+
+	auto solid		= renderModeMenu->addAction("Solid");
+	auto wireframe	= renderModeMenu->addAction("Wireframe");
 
 	connect(boundingBoxOverlayToggle, &QAction::triggered,
 		[&, boundingBoxOverlayToggle]
@@ -802,6 +807,18 @@ EditorViewport::EditorViewport(EditorRenderer& IN_renderer, SelectionContext& IN
 		[&, lightOverlayToggle]
 		{
 			lightOverlay = lightOverlayToggle->isChecked();
+		});
+
+	connect(solid, &QAction::triggered,
+		[&]
+		{
+			renderer.worldRender.clusteredRender.mode = FlexKit::ClusterDrawMode::Normal;
+		});
+
+	connect(wireframe, &QAction::triggered,
+		[&]
+		{
+			renderer.worldRender.clusteredRender.mode = FlexKit::ClusterDrawMode::Wireframe;
 		});
 
 	menuBar->show();

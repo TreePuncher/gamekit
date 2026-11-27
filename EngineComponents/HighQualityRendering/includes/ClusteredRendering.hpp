@@ -292,6 +292,8 @@ namespace FlexKit
 	constexpr PSOHandle SHADINGPASS                     = PSOHandle(GetTypeGUID(SHADINGPASS));
 	constexpr PSOHandle SHADINGPASSCOMPUTE              = PSOHandle(GetTypeGUID(SHADINGPASSCOMPUTE));
 
+	constexpr PSOHandle GBUFFERPASSSTATICWIREFRAME		= PSOHandle(GetTypeGUID(GBUFFERPASSSTATICWIREFRAME));
+
 	constexpr PSOHandle DEBUG_DrawBVH					= PSOHandle(GetTypeGUID(DEBUG_DrawBVH1));
 	constexpr PSOHandle DEBUG_GBuffer					= PSOHandle(GetTypeGUID(DEBUG_GBuffer));
 
@@ -302,6 +304,12 @@ namespace FlexKit
 
 	/************************************************************************************************/
 
+
+	enum class ClusterDrawMode
+	{
+	    Normal, 
+		Wireframe,
+	};
 
 	enum class ClusterDebugDrawMode
 	{
@@ -340,6 +348,7 @@ namespace FlexKit
 	/************************************************************************************************/
 
 
+	
 
 	class ClusteredRender
 	{
@@ -447,6 +456,8 @@ namespace FlexKit
 			                    GBufferDebugVisMode	mode,
 			                    iAllocator&			allocator);
 
+		ClusterDrawMode mode = ClusterDrawMode::Normal;
+
 	private:
 		const IPipelineInterface*	rootSignature;
 		const IPipelineInterface* 	markClustersSignature;
@@ -457,8 +468,10 @@ namespace FlexKit
 		IndirectLayout	gather;
 		IndirectLayout	draw;
 
+
 		static LoadPipelineStateRes CreateLightPassPSO                  (IRenderSystem& RS, iAllocator&);
-		static LoadPipelineStateRes CreateGBufferPassPSO                (IRenderSystem& RS, iAllocator&);
+		static LoadPipelineStateRes CreateGBufferPassPSO				(IRenderSystem& RS, iAllocator&);
+		static LoadPipelineStateRes CreateGBufferWireframePassPSO		(IRenderSystem& RS, iAllocator&);
 		static LoadPipelineStateRes CreateGBufferSkinnedPassPSO         (IRenderSystem& RS, iAllocator&);
 			   LoadPipelineStateRes CreateDeferredShadingPassPSO        (IRenderSystem& RS, iAllocator&);
 		static LoadPipelineStateRes CreateDeferredShadingPassComputePSO (IRenderSystem& RS, iAllocator&);

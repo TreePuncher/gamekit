@@ -52,6 +52,40 @@ namespace FlexKit
 	            Build(renderSystem, allocator);
 	}
 
+	LoadPipelineStateRes ClusteredRender::CreateGBufferWireframePassPSO(IRenderSystem& renderSystem, iAllocator& allocator)
+	{
+		return PipelineBuilder{ renderSystem, allocator }.
+			AddVertexShader("Forward_VS", R"(assets\shaders\forward\GBuffer.hlsl)", { .hlsl2021 = true, .enableDebug = true }).
+			AddPixelShader("GBufferFill_PS", R"(assets\shaders\forward\GBuffer.hlsl)").
+			AddInputTopology(ETopology::EIT_TRIANGLE).
+			AddInputLayout({ .inputs =
+				{	{ "POSITION",	0, DeviceFormat::R32G32B32_FLOAT, 0, 0,	EInputClassification::PerVertex, 0 },
+					{ "NORMAL",		0, DeviceFormat::R32G32B32_FLOAT, 1, 0,	EInputClassification::PerVertex, 0 },
+					{ "TANGENT",	0, DeviceFormat::R32G32B32_FLOAT, 2, 0,	EInputClassification::PerVertex, 0 },
+					{ "TEXCOORD",	0, DeviceFormat::R32G32_FLOAT,	  3, 0,	EInputClassification::PerVertex, 0 } },
+				.count = 4 }).
+			AddDepthStencilState({
+				.depthEnable	= true,
+				.depthFunc		= EComparison::LESS
+				}).
+			AddDepthStencilFormat(DeviceFormat::D32_FLOAT).
+			AddRasterizerState({ .fill = EFillMode::WIREFRAME, .CullMode = ECullMode::NONE, }).
+			AddRenderTargetState({
+				.targetCount	= 3,
+				.targetFormats	= {
+					DeviceFormat::R8G8B8A8_UNORM,
+					DeviceFormat::R8G8B8A8_UNORM,
+					DeviceFormat::R16G16_FLOAT,
+			} }).
+			AddBlendState({
+					.renderTarget = {
+						{ .blendEnable = false }
+					}
+				}).
+			SetDebugName("GBufferPassPSO").
+			Build(renderSystem, allocator);
+	}
+
 
 	/************************************************************************************************/
 
@@ -1085,6 +1119,7 @@ namespace FlexKit
 		renderSystem.RegisterPSOLoader(CLEARSHADOWRESOLUTIONBUFFER,	CreateClearResolutionMatch_PSO);
 
 		renderSystem.RegisterPSOLoader(GBUFFERPASSSTATIC,			CreateGBufferPassPSO);
+		renderSystem.RegisterPSOLoader(GBUFFERPASSSTATICWIREFRAME,	CreateGBufferWireframePassPSO);
 		//renderSystem.RegisterPSOLoader(GBUFFERPASSSKINNED,			CreateGBufferSkinnedPassPSO);
 		renderSystem.RegisterPSOLoader(SHADINGPASS,					{ this, &ClusteredRender::CreateDeferredShadingPassPSO });
 		renderSystem.RegisterPSOLoader(SHADINGPASSCOMPUTE,			CreateDeferredShadingPassComputePSO);
@@ -1718,6 +1753,22 @@ namespace FlexKit
 	/************************************************************************************************/
 
 
+	const FlexKit::IPipelineState* GetDrawPSO(ClusterDrawMode mode, FrameResources& resources, iAllocator& allocator) 
+	{
+        switch (mode)
+        {
+        case ClusterDrawMode::Normal:
+			return resources.GetPipelineState(GBUFFERPASSSTATIC, allocator);
+        case ClusterDrawMode::Wireframe:
+			return resources.GetPipelineState(GBUFFERPASSSTATICWIREFRAME, allocator);
+        }
+		return nullptr;
+	}
+
+
+	/************************************************************************************************/
+
+
 	GBufferPass& ClusteredRender::FillGBuffer1(
 		UpdateDispatcher&				dispatcher,
 		FrameGraph&						frameGraph,
@@ -1799,7 +1850,7 @@ namespace FlexKit
 
 		using iter_t = std::span<const BrushEntry>::iterator;
 		auto draw =
-			[](iter_t begin, iter_t end, std::span<const BrushEntry> pvs, GBufferPass& shared, FrameResources& resources, IDirectContext& ctx, iAllocator& allocator)
+			[mode = this->mode](iter_t begin, iter_t end, std::span<const BrushEntry> pvs, GBufferPass& shared, FrameResources& resources, IDirectContext& ctx, iAllocator& allocator)
 			{
 				ProfileFunction();
 			    static const std::chrono::high_resolution_clock Clock;
@@ -1825,7 +1876,8 @@ namespace FlexKit
 				const auto cameraConstants	= ConstantBufferDataSet{ t, passConstantBuffer };
 
 				static auto* gpass = resources.GetPipelineState(GBUFFERPASSSTATIC, allocator);
-				ctx.SetPipelineState(gpass);
+
+			    ctx.SetPipelineState(mode == ClusterDrawMode::Normal ? gpass : GetDrawPSO(mode, resources, allocator));
 				ctx.SetInputPrimitive(INPUTPRIMITIVETRIANGLELIST);
 
 				// Setup pipeline resources
