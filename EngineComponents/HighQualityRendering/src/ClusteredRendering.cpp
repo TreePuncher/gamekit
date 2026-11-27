@@ -2063,7 +2063,7 @@ namespace FlexKit
 
 		using iter_t = std::span<const BrushEntry>::iterator;
 		auto draw =
-			[](iter_t begin, iter_t end, std::span<const BrushEntry> pvs, GBufferPass2& shared, FrameResources& resources, IDirectContext& ctx, iAllocator& allocator)
+			[mode = this->mode](iter_t begin, iter_t end, std::span<const BrushEntry> pvs, GBufferPass2& shared, FrameResources& resources, IDirectContext& ctx, iAllocator& allocator)
 			{
 				ctx.BeginEvent_DEBUG("G-Buffer Pass:2");
 				EXITSCOPE(
@@ -2090,7 +2090,7 @@ namespace FlexKit
 				const auto cameraConstants = ConstantBufferDataSet{ GetCameraConstants(shared.pass1->camera), passConstantBuffer };
 
 				static auto* gpass = resources.GetPipelineState(GBUFFERPASSSTATIC, allocator);
-				ctx.SetPipelineState(gpass);
+				ctx.SetPipelineState(mode == ClusterDrawMode::Normal ? gpass : GetDrawPSO(mode, resources, allocator));
 				ctx.SetInputPrimitive(INPUTPRIMITIVETRIANGLELIST);
 
 				// Setup pipeline resources
