@@ -218,6 +218,7 @@ namespace FlexKit
 		subStates.back()->Draw(update, core, dispatcher, dT, frameGraph);
 
 		auto temp = &frameGraph.Finish(dispatcher, core.GetBlockMemory());
+
 		return temp;
 	}
 

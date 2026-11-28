@@ -2223,6 +2223,8 @@ FLEXKITAPI void SetDebugName(ID3D12Object* Obj, const char* cstr, size_t size);
 		ID3D12CommandQueue*	GraphicsQueue	= nullptr;
 		ID3D12CommandQueue*	ComputeQueue	= nullptr;
 
+		ID3D12DeviceDumpFile* crashDump		= nullptr;
+
 		std::atomic_uint64_t	directSubmissionCounter		= 0;
 		uint64_t				directSubmittedCounter		= 0;
 		ID3D12Fence*			directFence					= nullptr;

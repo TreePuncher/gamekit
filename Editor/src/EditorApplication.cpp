@@ -179,7 +179,7 @@ struct SceneResourceViewer : public IResourceViewer
 /************************************************************************************************/
 
 
-auto memory = CreateEngineMemory();
+inline FlexKit::EngineMemory memory = CreateEngineMemory();
 
 EditorApplication::EditorApplication(QApplication& IN_qtApp, const EditorOptions& ops) :
 	qtApp				{ IN_qtApp },

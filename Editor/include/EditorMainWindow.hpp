@@ -173,18 +173,20 @@ private:
 	std::unique_ptr<EditorViewport>		viewport;
 	std::unique_ptr<EditorPrefabEditor>	prefabEditor;
 
-	QMenu*				fileMenu	= nullptr;
-	QMenu*				editMenu	= nullptr;
-	QMenu*				buildMenu	= nullptr;
-	QMenu*				projectMenu	= nullptr;
-	QMenu*				importMenu	= nullptr;
-	QMenu*				exportMenu	= nullptr;
-	QMenu*				gadgetMenu	= nullptr;
+	QMenu*			fileMenu	= nullptr;
+	QMenu*			editMenu	= nullptr;
+	QMenu*			buildMenu	= nullptr;
+	QMenu*			projectMenu	= nullptr;
+	QMenu*			importMenu	= nullptr;
+	QMenu*			exportMenu	= nullptr;
+	QMenu*			gadgetMenu	= nullptr;
 
-	QDockWidget* top = nullptr;
-	QDockWidget* left = nullptr;
-	QDockWidget* right = nullptr;
-	QDockWidget* bottom = nullptr;
+	QTimer*			frameTimer = nullptr;
+
+	QDockWidget*	top		= nullptr;
+	QDockWidget*	left	= nullptr;
+	QDockWidget*	right	= nullptr;
+	QDockWidget*	bottom	= nullptr;
 };
 
 

@@ -39,10 +39,10 @@ EditorMainWindow::EditorMainWindow(EditorRenderer& IN_renderer, EditorScriptEngi
 	buildMenu	= menuBar()->addMenu("Build");
 	projectMenu = menuBar()->addMenu("Project");
 
-	auto timer = new QTimer{ this };
-	connect(timer, &QTimer::timeout, this, &EditorMainWindow::Update);
-	timer->setTimerType(Qt::PreciseTimer);
-	timer->start(16ms);
+	frameTimer = new QTimer{ this };
+	connect(frameTimer, &QTimer::timeout, this, &EditorMainWindow::Update);
+	frameTimer->setTimerType(Qt::PreciseTimer);
+	frameTimer->start(16ms);
 
 	setDockOptions(QMainWindow::AnimatedDocks | QMainWindow::AllowTabbedDocks | QMainWindow::AllowNestedDocks | QMainWindow::VerticalTabs);
 	tabPosition(Qt::TopDockWidgetArea);
@@ -468,6 +468,7 @@ void EditorMainWindow::timerEvent(QTimerEvent* event)
 
 void EditorMainWindow::Release()
 {
+	frameTimer->stop();
 	viewport.reset();
 	prefabEditor.reset();
 }

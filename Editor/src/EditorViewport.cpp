@@ -1495,8 +1495,6 @@ void EditorViewport::Render(FlexKit::UpdateDispatcher& dispatcher, double dT, Fl
 
 	if (scene)
 	{
-		allocator.clear();
-
 		// Update camera
 		cameraRotation.yaw		= fmodf(cameraRotation.yaw, 360);
 		cameraRotation.pitch	= fmodf(cameraRotation.pitch, 360);

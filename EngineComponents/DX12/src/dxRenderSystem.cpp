@@ -1586,7 +1586,16 @@ namespace dx_Internal
 #endif
 
 		if(auto HR = Device->QueryInterface(IID_PPV_ARGS(&pDevice15)); FAILED(HR))
-			FK_LOG_ERROR("Device fails feature request!");
+			FK_LOG_ERROR("DX: Device fails feature request!");
+
+#ifdef _DEBUG
+		if(auto HR = Device->QueryInterface(IID_PPV_ARGS(&crashDump)); FAILED(HR))
+			FK_LOG_INFO("DX: No Crash Dump Support.");
+		else {
+			crashDump->ConfigureDumpFile(D3D12_DUMP_FILE_DRIVER_OPTION_MEDIUM_OVERHEAD);
+			crashDump->RetainDumpFile(true);
+		}
+#endif
 
 		if(Debug)
 			Device->QueryInterface(IID_PPV_ARGS(&DebugDevice));
@@ -1931,6 +1940,10 @@ namespace dx_Internal
 			pDebug->Release();
 		}
 #endif
+		if (crashDump)
+			crashDump->Release();
+
+		crashDump = nullptr;
 
 		auto alloctemp = allocator;
 		allocator = nullptr;

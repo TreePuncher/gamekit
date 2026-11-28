@@ -1172,6 +1172,11 @@ namespace FlexKit
 			},
 			[&](AllocateConstants& data, iAllocator& tempAllocator)
 			{
+				auto brushes = passes.GetData().GetPass(GBufferStaticPassID);
+			    if (brushes.empty())
+					return;
+				
+			    MaterialComponent& materials = MaterialComponent::GetComponent();
 				const uint64_t currentID = IRenderSystem::GetInstance().GetCurrentCounter();
 
 				auto& renderSystem		= IRenderSystem::GetInstance(); 
@@ -1179,8 +1184,6 @@ namespace FlexKit
 				auto& cctx				= renderSystem.GetCopyContext(copyHandle);
 				uint64_t counter		= renderSystem.GetCurrentCounter();
 
-				auto brushes = passes.GetData().GetPass(GBufferStaticPassID);
-				MaterialComponent& materials = MaterialComponent::GetComponent();
 				for (auto& brush : brushes)
 				{
 					MaterialView* materialView = (MaterialView*)brush.gameObject->GetView(MaterialComponentID);

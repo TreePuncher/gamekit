@@ -168,7 +168,7 @@ UpdateTask* EditorRenderer::Draw(UpdateTask* update, EngineCore& core, UpdateDis
 	for (auto renderWindow : renderWindows)
 	{
 		frameGraph.AddOutput(renderWindow->GetBackBuffer());
-		renderWindow->Draw(core, dispatcher, dT, frameGraph, threadedAllocator);
+		renderWindow->Draw(core, dispatcher, dT, frameGraph, GetTempAllocatorMT());
 	}
 
 	return nullptr;
