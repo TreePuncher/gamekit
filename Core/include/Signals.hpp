@@ -6,7 +6,6 @@
 #include "Type.hpp"
 
 #include <algorithm>
-#include <functional>
 
 
 namespace FlexKit

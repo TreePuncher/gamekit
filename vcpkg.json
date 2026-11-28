@@ -108,6 +108,14 @@
     {
       "name": "tinygltf",
       "version": "2.9.7"
+    }, 
+    {
+      "name": "directx12-agility",
+      "version": "1.620.2"
+    }, 
+    {
+      "name": "directx-headers",
+      "version": "1.620.2"
     } ],
     "builtin-baseline": "b216ddff25a1f432870e6c340ce79357049ef86e",
     "configuration": {

@@ -79,6 +79,8 @@ EditorResourcePickerDialog::EditorResourcePickerDialog(ResourceID_t resourceType
 
 EditorResourcePickerDialog::~EditorResourcePickerDialog()
 {
+	if (onClose)
+	    onClose();
 }
 
 
@@ -89,6 +91,12 @@ void EditorResourcePickerDialog::OnSelection(OnSelectionCallback callback)
 {
 	onAccept = callback;
 }
+
+void EditorResourcePickerDialog::OnClose(OnSelectionCloseCallback callback)
+{
+	onClose = callback;
+}
+
 
 
 /**********************************************************************

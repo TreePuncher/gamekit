@@ -138,7 +138,15 @@ SceneTreeWidget::SceneTreeWidget(EditorViewport& IN_viewport) :
 {
 	header()->close();
 
+	QPalette p = palette();
+	p.setColor(QPalette::Base, QColor(30, 30, 30));
+	p.setColor(QPalette::AlternateBase, QColor(45, 45, 45));
+	p.setColor(QPalette::Highlight, Qt::darkBlue);
+
 	setSelectionMode(QAbstractItemView::SingleSelection);
+	setAlternatingRowColors(true);
+	setPalette(p);
+
 	setDragEnabled(true);
 	viewport()->setAcceptDrops(true);
 	

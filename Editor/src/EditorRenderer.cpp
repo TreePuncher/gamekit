@@ -162,8 +162,6 @@ UpdateTask* EditorRenderer::Draw(UpdateTask* update, EngineCore& core, UpdateDis
 {
 	drawInProgress = true;
 
-	ClearVertexBuffer(frameGraph, vertexBuffer);
-
 	frameGraph.AddConstantBuffer(constantBuffer);
 	frameGraph.AddVertexBuffer(vertexBuffer);
 
@@ -186,6 +184,8 @@ void EditorRenderer::PostDrawUpdate(EngineCore& core, double dT)
 		renderWindow->Present();
 
 	GetRenderSystem().ResetConstantBuffer(constantBuffer);
+	GetRenderSystem().ResetVertexBuffer(vertexBuffer);
+
 	drawInProgress = false;
 }
 

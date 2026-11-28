@@ -36,7 +36,7 @@
 extern "C" __declspec(dllexport) DWORD  NvOptimusEnablement = 1;
 extern "C" __declspec(dllexport) int    AmdPowerXpressRequestHighPerformance = 1;
 
-extern "C" { __declspec(dllexport) extern const UINT D3D12SDKVersion    = 619; }
+extern "C" { __declspec(dllexport) extern const UINT D3D12SDKVersion    = 620; }
 extern "C" { __declspec(dllexport) extern const char* D3D12SDKPath      = ".\\"; }
 
 

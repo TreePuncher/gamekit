@@ -374,8 +374,8 @@ namespace
         RunOnceQueue<void(FrameGraph&)> runOnceQueue;
 
         bool mouse                  = false;
-        bool singleStep             = true;
-        bool update                 = false;
+        bool singleStep             = false;
+        bool update                 = true;
         bool captureSimplify        = false;
         bool captureTorture         = false;
         bool torture                = false;
@@ -392,7 +392,7 @@ namespace
             Decimate    = 2,
             Pause       = 3,
             DecimateAll = 4,
-        }   mode = TessellationMode::Pause;
+        }   mode = TessellationMode::Adaptive;
 
         static const std::chrono::high_resolution_clock Clock;
         std::chrono::high_resolution_clock::time_point  a;
@@ -407,9 +407,9 @@ int main()
     return RunExample<TerrainRenderingState>(
         ExampleDescription
         {
-            .WH             = { 1920, 1080 }, 
+            .WH             = { 720, 720 },
             .windowName     = "Basic Terrain Rendering!", 
-            .debugMode      = false, 
+            .debugMode      = true, 
             .fullscreen     = false, 
             .vsync          = true
         });

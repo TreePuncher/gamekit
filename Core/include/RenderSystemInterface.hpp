@@ -1662,7 +1662,7 @@ namespace FlexKit
 
 	struct Viewport
 	{
-		float  X, Y, Height, Width;
+		float  X, Y, Width, Height;
 		float  Min, Max;
 	};
 

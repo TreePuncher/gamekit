@@ -39,22 +39,26 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 [[fk::CBV(binding=1)]]
 {
-	float4x4 View;
-	float4x4 ViewI;
-	float4x4 Proj;
-	float4x4 PV; // Projection x View
-	float4x4 PVI;
-	float4 CameraPOS;
-	float MinZ;
-	float MaxZ;
-	float AspectRatio;
-	float FOV;
-	
-	float3 TLCorner_VS;
-	float3 TRCorner_VS;
+    float4x4 View;
+    float4x4 ViewI;
+    float4x4 Proj;
+    float4x4 PV; // Projection x View
+    float4x4 PVI;
+        
+    float4 CameraPOS;
+    float4 CameraPOSh;
+    float4 CameraPOSl;
 
-	float3 BLCorner_VS;
-	float3 BRCorner_VS;
+    float MinZ;
+    float MaxZ;
+    float AspectRatio;
+    float FOV;
+	    
+    float3 TLCorner_VS;
+    float3 TRCorner_VS;
+
+    float3 BLCorner_VS;
+    float3 BRCorner_VS;
 };
 
 
@@ -224,8 +228,8 @@ PS_IN V2Main( VIN2 In )
 
 struct VIN10
 {
-	float4 POS 		: POSITION;
-	float4 Color	: COLOR;
+	float3 POS 		: POSITION;
+	float3 Color	: COLOR;
 	float2 UV		: TEXCOORD;
 };
 
@@ -234,10 +238,9 @@ struct VIN10
 RectPoint_PS V10Main(VIN10 In)
 {
 	RectPoint_PS Out;
-	Out.POS 	= mul(mul(PV, WT), In.POS);
-
+	Out.POS		= mul(Proj, mul(View, -CameraPOS + mul(WT, float4(In.POS, 1))));
 	Out.UV		= In.UV;
-	Out.Color	= In.Color;
+	Out.Color	= float4(In.Color, 1.0f);
 
 	return Out;
 }

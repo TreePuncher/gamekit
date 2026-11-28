@@ -682,8 +682,10 @@ namespace FlexKit
 		if (!_ptr)
 			return;
 
+		::_aligned_free(_ptr);
+		return;
 		std::unique_lock ul(mu);
-
+		
 		if (InSmallRange((std::byte*)_ptr))
 			smallBlockAlloc._aligned_free(_ptr);
 		if (InMediumRange(static_cast<std::byte*>(_ptr)))

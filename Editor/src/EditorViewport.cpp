@@ -238,7 +238,7 @@ void EditorViewportTransformMode::DrawImguI()
 			if (!initial)
 				initial = GetWT(gameObject);
 
-			float4x4_GPU wt_t		= (float4x4)initial.value();
+			float4x4_GPU wt_t		= (ImGuizmo::OPERATION::TRANSLATE & manipulatorState) ? (float4x4)GetWT(gameObject) : (float4x4)initial.value();
 			float4x4_GPU delta		= float4x4::Identity();
 
 
@@ -250,12 +250,28 @@ void EditorViewportTransformMode::DrawImguI()
 					operatorInProgress = true;
 				}
 
+				if ((manipulatorState & ImGuizmo::OPERATION::TRANSLATE) != 0)
+				{
+					SetWorldPosition(gameObject, wt_t.m[3]);
+				}
+				else if ((manipulatorState & ImGuizmo::OPERATION::ROTATE) != 0)
+				{
+					auto q = FlexKit::Matrix2Quat(delta.m);
+					FlexKit::Rotate(gameObject, q);
+				}
+				else if ((manipulatorState & ImGuizmo::OPERATION::SCALE) != 0)
+				{
+					const float3 d = FlexKit::ExtractScale(delta);
+					const float3 scale = scaleInitial * d;
+					FlexKit::SetScale(gameObject, scale);
+				}
+
 				auto& object = GetCurrentState();
 				if (object.stateID != GetTypeGUID(TransformOP) || object.userID != viewportObject->objectID)
 				{
 					ObjectState state{
-						.stateID = GetTypeGUID(TransformOP),
-						.userID = viewportObject->objectID,
+						.stateID	= GetTypeGUID(TransformOP),
+						.userID		= viewportObject->objectID,
 
 						.undo =
 							[initial = initial.value(), &gameObject]()
@@ -268,12 +284,13 @@ void EditorViewportTransformMode::DrawImguI()
 
 								fmt::print("Undoing Transform, previous WT: \n{}\n", text);
 
-								FlexKit::SetWT(gameObject, (double4x4)initial);
+								FlexKit::SetWT(gameObject, initial);
 							},
 						.redo =
-							[wt_t, &gameObject]()
+							[initial = initial.value(), delta, &gameObject]()
 							{
-								float4x4 wt = wt_t;
+								const float4x4 d = delta;
+								const double4x4 wt = (double4x4)d * initial;
 								const std::string text = fmt::format("\nWT\n{}, {}, {}, {}, \n{}, {}, {}, {}, \n{}, {}, {}, {},\n{}, {}, {}, {} ]\n",
 									wt[0][0], wt[0][1], wt[0][2], wt[0][3],
 									wt[1][0], wt[1][1], wt[1][2], wt[1][3],
@@ -305,26 +322,6 @@ void EditorViewportTransformMode::DrawImguI()
 
 							FlexKit::SetWT(gameObject, (double4x4)wt);
 						};
-				}
-
-
-				if ((manipulatorState & ImGuizmo::OPERATION::TRANSLATE) != 0)
-				{
-					const float3 initialT	= (float3)FlexKit::ExtractTranslationVector(initial.value());
-					const float3 dT			= (float3)FlexKit::ExtractTranslationVector(delta);
-					
-				    SetWorldPosition(gameObject, initialT + dT);
-				}
-				else if ((manipulatorState & ImGuizmo::OPERATION::ROTATE) != 0)
-				{
-					auto q = FlexKit::Matrix2Quat(delta.m);
-					FlexKit::Rotate(gameObject, q);
-				}
-				else if ((manipulatorState & ImGuizmo::OPERATION::SCALE) != 0)
-				{
-					const float3 d		= FlexKit::ExtractScale(delta);
-					const float3 scale	= scaleInitial * d;
-					FlexKit::SetScale(gameObject, scale);
 				}
 			}
 			else
@@ -1622,14 +1619,19 @@ void EditorViewport::DrawSceneOverlays(UpdateDispatcher& Dispatcher, FrameGraph&
 		},
 		[&, viewportCamera = viewportCamera](DrawOverlay& data, FlexKit::ResourceHandler& resources, FlexKit::IDirectContext& ctx, auto& allocator)
 		{
-			ctx.BeginEvent_DEBUG("Editor HUD");
-			const auto* drawLinePSO		= resources.GetPipelineState(DRAW_LINE3D_PSO, allocator);
-			const auto& descSetLayout	= drawLinePSO->GetDescriptorSetLayout(0);
+			using POS_t = Vect<3, float, false>;
+			using RGBA	= Vect<4, uint8_t, false>;
+
 			struct Vertex
 			{
-				float3 Position;
-				float3 Color;
+				POS_t	pos;
+				RGBA	color;
+				float2	UV;
 			};
+
+			ctx.BeginEvent_DEBUG("Editor HUD");
+			const auto* drawLinePSO = resources.GetPipelineState(DRAW_LINE3D_PSO, allocator);
+
 
 			auto& PVS = data.brushes;
 			auto& pointLights = data.lights;
@@ -1641,14 +1643,15 @@ void EditorViewport::DrawSceneOverlays(UpdateDispatcher& Dispatcher, FrameGraph&
 
 			auto scaling	= renderWindow->GetDPIScaling();
 			auto size		= renderWindow->size();
+			auto WH			= renderWindow->WH();
 			auto w			= (size.width() * scaling);
 			auto h			= (size.height() * scaling);
 
 			Viewport vp {
 				.X 		= 0,
 				.Y 		= 0,
-				.Height	= h,
-				.Width	= w,
+				.Width	= (float)WH.x,
+				.Height	= (float)WH.y,
 				.Min 	= 0.0f,
 				.Max 	= 1.0f,
 			};
@@ -1656,12 +1659,12 @@ void EditorViewport::DrawSceneOverlays(UpdateDispatcher& Dispatcher, FrameGraph&
 			Rect rect{
 				.left	= 0u,
 				.top	= 0u,
-				.right	= (uint32_t)w,
-				.bottom = (uint32_t)h,
+				.right	= (uint32_t)WH.x,
+				.bottom = (uint32_t)WH.y,
 			};
 
-			ctx.SetViewports(std::span{ &vp, &vp + 1 });
-			ctx.SetScissorRects(std::span{ &rect, &rect + 1 });
+			ctx.SetViewports(std::span{ &vp, 1 });
+			ctx.SetScissorRects(std::span{ &rect, 1 });
 
 			ctx.SetRenderTargets({ resources.GetResource(data.renderTarget) }, false);
 
@@ -1698,13 +1701,6 @@ void EditorViewport::DrawSceneOverlays(UpdateDispatcher& Dispatcher, FrameGraph&
 							selectedLight = true;
 					}
 
-					struct Vertex
-					{
-						float4 position;
-						float4 color;
-						float2 UV;
-					};
-
 					const float3 position	= FlexKit::GetPositionW(pointLightComponent[lightHandle].node);
 					const float radius		= pointLightComponent[lightHandle].R;
 
@@ -1713,25 +1709,24 @@ void EditorViewport::DrawSceneOverlays(UpdateDispatcher& Dispatcher, FrameGraph&
 
 					const float Step = 2.0f * (float)FlexKit::pi / divisions;
 					const auto range = FlexKit::MakeRange(0, divisions);
-					const float4 color = selectedLight ? float4{ 1, 1, 0, 1 } : float4{ 1, 1, 1, 1 };
+					const RGBA color = selectedLight ? RGBA{ 255, 255, 0, 255 } : RGBA{ 255, 255, 255, 255 };
 
 					const FlexKit::VertexBufferDataSet vertices{
 						FlexKit::SET_TRANSFORM_OP,
 						range,
 						[&](const size_t I, auto& pushBuffer) -> Vertex
 						{
-							const float3 V1 = { radius * cos(Step * (I + 1)),	0.0f, (radius * sin(Step * (I + 1))) };
-							const float3 V2 = { radius * cos(Step * I),		    0.0f, (radius * sin(Step * I)) };
+							const POS_t V1{ radius * cos(Step * (I + 1)),	0.0f, (radius * sin(Step * (I + 1))) };
+							const POS_t V2{ radius * cos(Step * I),		    0.0f, (radius * sin(Step * I)) };
 
-							pushBuffer.Push(Vertex{ float4{ V1, 1 }, color, float2{ 0, 0 } });
-							pushBuffer.Push(Vertex{ float4{ V2, 1 }, color, float2{ 1, 1 } });
-
-							pushBuffer.Push(Vertex{ float4{ V1.x, V1.z, 0, 1 }, color, float2{ 0, 0 } });
-							pushBuffer.Push(Vertex{ float4{ V2.x, V2.z, 0, 1 }, color, float2{ 1, 1 } });
-
-						
-							pushBuffer.Push(Vertex{ float4{ 0, V1.x, V1.z, 1 }, color, float2{ 0, 0 } });
-							pushBuffer.Push(Vertex{ float4{ 0, V2.x, V2.z, 1 }, color, float2{ 1, 1 } });
+							pushBuffer.Push(Vertex{ .pos = V1, .color = color, .UV = float2{ 0, 0 } });
+							pushBuffer.Push(Vertex{ .pos = V2, .color = color, .UV = float2{ 1, 1 } });
+							
+							pushBuffer.Push(Vertex{ .pos = POS_t{ V1.x, V1.z, 0 }, .color = color, .UV = float2{ 0, 0 } });
+							pushBuffer.Push(Vertex{ .pos = POS_t{ V2.x, V2.z, 0 }, .color = color, .UV = float2{ 1, 1 } });
+							
+							pushBuffer.Push(Vertex{ .pos = POS_t{ 0, V1.x, V1.z }, .color = color, .UV = float2{ 0, 0 } });
+							pushBuffer.Push(Vertex{ .pos = POS_t{ 0, V2.x, V2.z }, .color = color, .UV = float2{ 1, 1 } });
 
 							return {};
 						},
@@ -1792,13 +1787,6 @@ void EditorViewport::DrawSceneOverlays(UpdateDispatcher& Dispatcher, FrameGraph&
 			// Draw Selection
 			if(selectionContext.GetSelectionType() == ViewportObjectList_ID)
 			{
-				struct Vertex
-				{
-					float4 position;
-					float4 color;
-					float2 UV;
-				};
-
 				VBPushBuffer VBBuffer = resources.ReserveVB(sizeof(Vertex) * 24 * selection.viewportObjects.size());
 
 				for (auto& object : selection.viewportObjects)
@@ -1806,55 +1794,51 @@ void EditorViewport::DrawSceneOverlays(UpdateDispatcher& Dispatcher, FrameGraph&
 					if (!object->gameObject.hasView(FlexKit::BrushComponentID))
 						continue;
 
-
 					const auto		node		= GetSceneNode(object->gameObject);
 					const auto		BS			= GetBoundingSphereFromMesh(object->gameObject);
 					const auto		Q			= GetOrientation(node);
-					const float4	position	= float4(BS.xyz(), 0);
+					const float3	position	= BS.xyz();
 					const auto		radius		= BS.w;
 
 					Vertex vertices[] = {
 						// Top
-						{ float4{ -radius,  radius,  radius, 1 } + position, float4{ 1, 1, 1, 1 }, float2{ 0, 0 } },
-						{ float4{  radius,  radius,  radius, 1 } + position, float4{ 1, 1, 1, 1 }, float2{ 0, 0 } },
+						{ .pos = POS_t{ -radius,  radius,  radius } + position, .color = RGBA{ 255, 255, 255, 255 }, .UV = float2{ 0, 0 } },
+						{ .pos = POS_t{  radius,  radius,  radius } + position, .color = RGBA{ 255, 255, 255, 255 }, .UV = float2{ 0, 0 } },
 
-						{ float4{ -radius,  radius, -radius, 1 } + position, float4{ 1, 1, 1, 1 }, float2{ 0, 0 } },
-						{ float4{  radius,  radius, -radius, 1 } + position, float4{ 1, 1, 1, 1 }, float2{ 0, 0 } },
+						{ .pos = POS_t{ -radius,  radius, -radius } + position, .color = RGBA{ 255, 255, 255, 255 }, .UV = float2{ 0, 0 } },
+						{ .pos = POS_t{  radius,  radius, -radius } + position, .color = RGBA{ 255, 255, 255, 255 }, .UV = float2{ 0, 0 } },
 
-						{ float4{ -radius,  radius,  radius, 1 } + position, float4{ 1, 1, 1, 1 }, float2{ 0, 0 } },
-						{ float4{ -radius,  radius, -radius, 1 } + position, float4{ 1, 1, 1, 1 }, float2{ 0, 0 } },
+						{ .pos = POS_t{ -radius,  radius,  radius } + position, .color = RGBA{ 255, 255, 255, 255 }, .UV = float2{ 0, 0 } },
+						{ .pos = POS_t{ -radius,  radius, -radius } + position, .color = RGBA{ 255, 255, 255, 255 }, .UV = float2{ 0, 0 } },
 
-
-						{ float4{  radius,  radius,  radius, 1 } + position, float4{  1, 1, 1, 1 }, float2{ 0, 0 } },
-						{ float4{  radius,  radius, -radius, 1 } + position, float4{  1, 1, 1, 1 }, float2{ 0, 0 } },
+						{ .pos = POS_t{  radius,  radius,  radius } + position, .color = RGBA{ 255, 255, 255, 255 }, .UV = float2{ 0, 0 } },
+						{ .pos = POS_t{  radius,  radius, -radius } + position, .color = RGBA{ 255, 255, 255, 255 }, .UV = float2{ 0, 0 } },
 
 						// Bottom
-						{ float4{ -radius, -radius,  radius, 1 } + position, float4{ 1, 1, 1, 1 }, float2{ 0, 0 } },
-						{ float4{  radius, -radius,  radius, 1 } + position, float4{ 1, 1, 1, 1 }, float2{ 0, 0 } },
+						{ .pos = POS_t{ -radius, -radius,  radius } + position, .color = RGBA{ 255, 255, 255, 255 }, .UV = float2{ 0, 0 } },
+						{ .pos = POS_t{  radius, -radius,  radius } + position, .color = RGBA{ 255, 255, 255, 255 }, .UV = float2{ 0, 0 } },
 
-						{ float4{ -radius, -radius, -radius, 1 } + position, float4{ 1, 1, 1, 1 }, float2{ 0, 0 } },
-						{ float4{  radius, -radius, -radius, 1 } + position, float4{ 1, 1, 1, 1 }, float2{ 0, 0 } },
+						{ .pos = POS_t{ -radius, -radius, -radius } + position, .color = RGBA{ 255, 255, 255, 255 }, .UV = float2{ 0, 0 } },
+						{ .pos = POS_t{  radius, -radius, -radius } + position, .color = RGBA{ 255, 255, 255, 255 }, .UV = float2{ 0, 0 } },
 
-						{ float4{ -radius, -radius,  radius, 1 } + position, float4{ 1, 1, 1, 1 }, float2{ 0, 0 } },
-						{ float4{ -radius, -radius, -radius, 1 } + position, float4{ 1, 1, 1, 1 }, float2{ 0, 0 } },
+						{ .pos = POS_t{ -radius, -radius,  radius } + position, .color = RGBA{ 255, 255, 255, 255 }, .UV = float2{ 0, 0 } },
+						{ .pos = POS_t{ -radius, -radius, -radius } + position, .color = RGBA{ 255, 255, 255, 255 }, .UV = float2{ 0, 0 } },
 
-						{ float4{  radius, -radius,  radius, 1 } + position, float4{ 1, 1, 1, 1 }, float2{ 0, 0 } },
-						{ float4{  radius, -radius, -radius, 1 } + position, float4{ 1, 1, 1, 1 }, float2{ 0, 0 } },
+						{ .pos = POS_t{  radius, -radius,  radius } + position, .color = RGBA{ 255, 255, 255, 255 }, .UV = float2{ 0, 0 } },
+						{ .pos = POS_t{  radius, -radius, -radius } + position, .color = RGBA{ 255, 255, 255, 255 }, .UV = float2{ 0, 0 } },
 
 						// Sides
-						{ float4{  radius,  radius,  radius, 1 } + position, float4{ 1, 1,  1, 1 }, float2{ 0, 0 } },
-						{ float4{  radius, -radius,  radius, 1 } + position, float4{ 1, 1,  1, 1 }, float2{ 0, 0 } },
+						{ .pos = POS_t{  radius,  radius,  radius } + position, .color = RGBA{ 255, 255, 255, 255 }, .UV = float2{ 0, 0 } },
+						{ .pos = POS_t{  radius, -radius,  radius } + position, .color = RGBA{ 255, 255, 255, 255 }, .UV = float2{ 0, 0 } },
 
-						{ float4{  radius,  radius, -radius, 1 } + position, float4{ 1, 1,  1, 1 }, float2{ 0, 0 } },
-						{ float4{  radius, -radius, -radius, 1 } + position, float4{ 1, 1,  1, 1 }, float2{ 0, 0 } },
+						{ .pos = POS_t{  radius,  radius, -radius } + position, .color = RGBA{ 255, 255, 255, 255 }, .UV = float2{ 0, 0 } },
+						{ .pos = POS_t{  radius, -radius, -radius } + position, .color = RGBA{ 255, 255, 255, 255 }, .UV = float2{ 0, 0 } },
 
+						{ .pos = POS_t{ -radius,  radius,  radius } + position, .color = RGBA{ 255, 255, 255, 255 }, .UV = float2{ 0, 0 } },
+						{ .pos = POS_t{ -radius, -radius,  radius } + position, .color = RGBA{ 255, 255, 255, 255 }, .UV = float2{ 0, 0 } },
 
-						{ float4{ -radius,  radius,  radius, 1 } + position, float4{ 1, 1,  1, 1 }, float2{ 0, 0 } },
-						{ float4{ -radius, -radius,  radius, 1 } + position, float4{ 1, 1,  1, 1 }, float2{ 0, 0 } },
-
-
-						{ float4{ -radius,  radius, -radius, 1 } + position, float4{ 1, 1, 1, 1 }, float2{ 0, 0 } },
-						{ float4{ -radius, -radius, -radius, 1 } + position, float4{ 1, 1, 1, 1 }, float2{ 0, 0 } },
+						{ .pos = POS_t{ -radius,  radius, -radius } + position, .color = RGBA{ 255, 255, 255, 255 }, .UV = float2{ 0, 0 } },
+						{ .pos = POS_t{ -radius, -radius, -radius } + position, .color = RGBA{ 255, 255, 255, 255 }, .UV = float2{ 0, 0 } },
 					};
 
 					const FlexKit::VertexBufferDataSet vbDataSet{

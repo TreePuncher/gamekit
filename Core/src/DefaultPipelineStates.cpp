@@ -299,9 +299,9 @@ namespace FlexKit
 			AddInputLayout(
 				{
 					.inputs = {
-						{ "POSITION",	0, DeviceFormat::R32G32_FLOAT,	 0, 0,EInputClassification::PerVertex, 0 },
-						{ "TEXCOORD",	0, DeviceFormat::R32G32_FLOAT,	 0, 8, EInputClassification::PerVertex, 0 },
-						{ "COLOR",		0, DeviceFormat::R32G32B32_FLOAT, 0, 16, EInputClassification::PerVertex, 0 },
+						{ "POSITION",	0, DeviceFormat::R32G32B32_FLOAT,	0, 0,  EInputClassification::PerVertex, 0 },
+						{ "COLOR",		0, DeviceFormat::R8G8B8A8_UNORM,	0, 12, EInputClassification::PerVertex, 0 },
+						{ "TEXCOORD",	0, DeviceFormat::R32G32_FLOAT,		0, 16, EInputClassification::PerVertex, 0 },
 					},
 					.count = 3
 				}).
@@ -310,7 +310,7 @@ namespace FlexKit
 			AddPixelShader("DrawRect", "assets\\shaders\\pshader.hlsl").
 			AddDepthStencilFormat(DeviceFormat::D32_FLOAT).
 			AddDepthStencilState({.depthFunc = EComparison::GREATER_EQUAL}).
-			AddRasterizerState({ .fill = EFillMode::WIREFRAME }).
+			AddRasterizerState({ .fill = EFillMode::WIREFRAME, .CullMode = ECullMode::NONE }).
 			AddRenderTargetState({ .targetCount = 1, .targetFormats = { DeviceFormat::R16G16B16A16_FLOAT } }).
 			Build(irs, allocator);
 	}

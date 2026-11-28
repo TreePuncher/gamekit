@@ -774,9 +774,18 @@ void SceneBrushEditorComponent::Inspect(ComponentViewPanelContext& panelCtx, Fle
 	panelCtx.PushVerticalLayout();
 
 	panelCtx.AddButton("Add",
-		[&gameObject, &brush, inspector = panelCtx.inspector, remoteObject, &project = this->project, &viewport = this->viewport, list]()
+		[&gameObject, &brush, inspector = panelCtx.inspector, remoteObject, &project = this->project, &viewport = this->viewport, list, inProgress = false]() mutable
 		{
+			if (inProgress)
+				return;
+
+			inProgress = true;
 			auto resourcePicker = new EditorResourcePickerDialog(MeshResourceTypeID, project);
+
+			resourcePicker->OnClose([&]
+			    {
+			        inProgress = false;
+			    });
 
 			resourcePicker->OnSelection(
 				[&, inspector = inspector, list](ProjectResource_ptr resource_ptr)
@@ -934,7 +943,7 @@ void TriggerEditorComponent::Inspect(ComponentViewPanelContext& panelCtx, FlexKi
 
 /**********************************************************************
 
-Copyright (c) 2021 - 2023 Robert May
+Copyright (c) 2021 - 2026 Robert May
 
 Permission is hereby granted, free of charge, to any person obtaining a
 copy of this software and associated documentation files (the "Software"),

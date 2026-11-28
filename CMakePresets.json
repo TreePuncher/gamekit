@@ -44,7 +44,7 @@
                 "CMAKE_BUILD_TYPE": "Debug",
                 "BuildEditor": "ON",
                 "BuildExperiments": "ON",
-                "BuildSamples": "ON",
+                "BuildExamples": "ON",
                 "BuildTests": "ON"
             }
         },

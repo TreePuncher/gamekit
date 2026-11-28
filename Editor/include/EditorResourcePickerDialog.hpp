@@ -12,6 +12,7 @@
 /************************************************************************************************/
 
 using OnSelectionCallback = std::function<void (ProjectResource_ptr)>;
+using OnSelectionCloseCallback = std::function<void ()>;
 
 class EditorProject;
 
@@ -24,10 +25,12 @@ public:
 	~EditorResourcePickerDialog();
 
 	void OnSelection(OnSelectionCallback);
+	void OnClose(OnSelectionCloseCallback);
 
 private:
 	std::vector<ProjectResource_ptr>	filteredResources;
 	OnSelectionCallback					onAccept;
+	OnSelectionCloseCallback			onClose;
 	Ui::EditorResourcePickerDialog		ui;
 	EditorProject&						project;
 };
