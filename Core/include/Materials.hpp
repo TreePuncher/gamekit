@@ -73,14 +73,16 @@ namespace FlexKit
 		PropertyTable_t					propertyTable;
 		Vector<std::byte, 0, uint16_t>	propertyBuffer;
 
-		uint16_t				PropertyCount					() const noexcept;
+
+		uint16_t				GetPropertyCount				() const noexcept;
 		uint16_t				GetPropertyOffset				(uint32_t idx) const noexcept;
 		size_t					GetPropertyByteSize				(uint32_t idx) const noexcept;
 		PropertyByteSizeOffset	GetPropertyByteSizeAndOffset	(uint32_t idx) const noexcept;
 		uint32_t				GetPropertyID					(uint32_t idx) const noexcept;
 		uint8_t					GetPropertyTypeIdx				(uint32_t idx) const noexcept;
+		MaterialProperty		GetPropertyByIdx				(uint32_t) const noexcept;
 		uint32_t				FindPropertyIdx					(uint32_t propertyID) const noexcept;
-		void					InsertProperty					(uint32_t propertyID, const void* _ptr, uint32_t byteSize, uint8_t typeID) noexcept;
+		uint32_t				InsertProperty					(uint32_t propertyID, const void* _ptr, uint32_t byteSize, uint8_t typeID) noexcept;
 
 		enum PropertyTableIDs : uint8_t
 		{
@@ -172,7 +174,8 @@ namespace FlexKit
 
 			void Release();
 
-			MaterialComponentData GetData() const;
+			MaterialComponentData	GetData() const;
+			MaterialComponentData&	GetData_ref();
 
 			bool Shared() const;
 
@@ -238,7 +241,7 @@ namespace FlexKit
 		Vector<PassHandle>				GetActivePasses(iAllocator& allocator) const;
 
 		template<MaterialValue TY>
-		void SetProperty(MaterialHandle& materialHndl, const uint32_t ID, TY&& value)
+		uint32_t SetProperty(MaterialHandle& materialHndl, const uint32_t ID, TY&& value)
 		{
 			if (entries[handles[materialHndl]].refCount > 1)
 			{
@@ -252,15 +255,18 @@ namespace FlexKit
 			auto& buffer		= material.propertyBuffer;
 			constexpr MaterialProperty::ValueVarient v{ std::decay_t<TY>{} };
 
+			uint32_t outIdx = -1;
 		    if (const auto idx = material.FindPropertyIdx(ID); idx != 0xffffffff)
 			{
 				const auto [size, offset] = material.GetPropertyByteSizeAndOffset(idx);
 				memcpy(buffer.data() + offset, &value, size);
+				outIdx = idx;
 			}
 			else
-				material.InsertProperty(ID, &value, sizeof(value), v.index());
+				outIdx = material.InsertProperty(ID, &value, sizeof(value), v.index());
 
 			material.lastChanged = IRenderSystem::GetInstance().GetCurrentCounter();
+			return outIdx;
 		}
 
 

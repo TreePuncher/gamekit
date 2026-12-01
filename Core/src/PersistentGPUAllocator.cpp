@@ -56,8 +56,9 @@ namespace FlexKit
 
 		if (sibling && !sibling->allocated)
 		{
-			parent->Collapse(allocator);
-		    parent->SetFree(allocator, lockUntil);
+			auto temp = parent;
+		    temp->Collapse(allocator);
+			temp->SetFree(allocator, lockUntil);
 		}
 	}
 

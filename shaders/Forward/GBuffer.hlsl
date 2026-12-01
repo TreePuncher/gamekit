@@ -215,7 +215,7 @@ void GetWorldSpacePositionAndViewDir(float2 UV, float D, out float3 POS_WS, out 
 
 [[fk::CBV(binding=1)]]
 {
-	float4	 Albedo;
+	uint32_t AlbedoPacked;
 	float    Ks;
 	float    IOR;
 	float    Roughness;
@@ -223,6 +223,16 @@ void GetWorldSpacePositionAndViewDir(float2 UV, float D, out float3 POS_WS, out 
 	float    Metallic;
 	uint     textureCount;
 	uint     textureChannels;
+}
+
+float4 Unpack(uint32_t RGBA)
+{
+	float r = ((RGBA >> 0) & 0xff) / 255.0f;
+	float g = ((RGBA >> 8) & 0xff) / 255.0f;
+	float b = ((RGBA >> 16) & 0xff) / 255.0f;
+	float a = ((RGBA >> 24) & 0xff) / 255.0f;
+
+	return float4(r, g, b, a);
 }
 
 [[fk::PushConstants(num=28)]] 
@@ -475,7 +485,7 @@ Deferred_OUT GBufferFill_PS(Forward_PS_IN IN)
 	if ((textureChannels & ALBEDO) != 0x00)
 		gbuffer.Albedo = SampleVirtualTexture(textures[NonUniformResourceIndex(textureIdx++)], BiLinear, IN.UV);
 	else
-		gbuffer.Albedo = Albedo;
+		gbuffer.Albedo = Unpack(AlbedoPacked);
 
 	if ((textureChannels & ROUGHNESS) != 0x00)
 		roughMetal = SampleVirtualTexture(textures[NonUniformResourceIndex(textureIdx++)], BiLinear, IN.UV);

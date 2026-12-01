@@ -2,6 +2,7 @@
 #include "EditorResource.hpp"
 #include "EditorMaterialResource.hpp"
 #include "Materials.hpp"
+#include <QColorDialog.h>
 
 
 /************************************************************************************************/
@@ -65,12 +66,14 @@ struct MaterialEditorComponent final : public IEditorComponent
 {
 	void Inspect(ComponentViewPanelContext& panelCtx, FlexKit::GameObject&, FlexKit::ComponentViewBase& component, bool remoteObject)
 	{
-		auto& material = static_cast<FlexKit::MaterialView&>(component);
+		auto& materials = FlexKit::MaterialComponent::GetComponent();
+		auto& material	= static_cast<FlexKit::MaterialView&>(component);
+		auto materialHandle = material.handle;
 
 		panelCtx.AddHeader("Material");
 
-		auto passes = material.GetPasses();
-		auto subMaterials = material.HasSubMaterials();
+		auto passes			= material.GetPasses();
+		auto subMaterials	= material.HasSubMaterials();
 
 		panelCtx.AddText("Passes");
 
@@ -101,60 +104,202 @@ struct MaterialEditorComponent final : public IEditorComponent
 
 			panelCtx.Pop();
 		}
-
-
-		auto propertyCount = material.GetPropertyCount();
-		for (uint32_t itr = 0; itr < propertyCount; itr++)
-		{
-			auto property = material.GetPropertyByIndex(itr);
-			if (property)
+		auto ViewProperties =
+			[&](auto& material)
 			{
-				std::visit(
-					Overloaded{
-					    [&](const float& p)
-					    {
-							panelCtx.AddText("Property: " + std::format("{}", p));
-					    },
-					    [&](FlexKit::float2& p)
+				auto propertyCount = material.GetPropertyCount();
+				for (uint32_t itr = 0; itr < propertyCount; itr++)
+				{
+					FlexKit::MaterialProperty property = material.GetPropertyByIdx(itr);
+                    std::visit(
+						Overloaded{
+                        [&](const float& p)
+                        {
+                          panelCtx.AddText("Property: " + std::format("{}", p));
+                        },
+                        [&](FlexKit::float2& p)
+                        {
+                          panelCtx.AddText("Property: " + std::format("{}, {}", p[0], p[1]));
+                        },
+                        [&](FlexKit::float3& p)
+                        {
+                          panelCtx.AddText("Property: " + std::format("{}, {}, {}", p[0], p[1], p[2]));
+                        },
+                        [&](FlexKit::float4& p)
+                        {
+                          panelCtx.AddText("Property: " + std::format("{}, {}, {}, {}", p[0], p[1], p[2], p[3]));
+                        },
+                        [&](uint& p)
+                        {
+                          panelCtx.AddText("Property: " + std::format("{}", p));
+                        },
+                        [&](FlexKit::uint2& p)
+                        {
+                          panelCtx.AddText("Property: " + std::format("{}, {}", p[0], p[1]));
+                        },
+                        [&](FlexKit::uint3& p)
+                        {
+                          panelCtx.AddText("Property: " + std::format("{}, {}, {}", p[0], p[1], p[2]));
+                        },
+                        [&](FlexKit::uint4& p)
+                        {
+                          panelCtx.AddText("Property: " + std::format("{}, {}, {}, {}", p[0], p[1], p[2], p[3]));
+                        },
+                        [&, parent = panelCtx.inspector->parentWidget(), writeHandle = materialHandle, readHandle = material.handle](FlexKit::RGB& p) mutable
+                        {
+							    struct sharedValues
+							    {
+								    FlexKit::MaterialHandle writeHandle;
+								    FlexKit::MaterialHandle readHandle;
+								    uint32_t propertyIdx;
+							    };
+							    auto shared = std::make_shared<sharedValues>(sharedValues{
+								    .writeHandle	= materialHandle,
+								    .readHandle		= material.handle,
+								    .propertyIdx	= itr
+							    });
+
+                              panelCtx.AddText("Property: " + std::format("{}, {}, {}", p[0], p[1], p[2]));
+                              panelCtx.AddColorPicker(
+	                              [&, itr, shared]() -> FlexKit::float4
+	                              {
+									  auto prop = FlexKit::MaterialComponent::GetComponent().GetRef(shared->readHandle).GetPropertyByIdx(shared->propertyIdx);
+									  auto rgba = std::get<FlexKit::RGB>(prop.value);
+	                                  return {
+										      (float)(rgba.x) / 255.0f,
+										      (float)(rgba.y) / 255.0f,
+											  (float)(rgba.z) / 255.0f,
+											  1.0f,
+									      };
+	                              },
+	                              [&, itr, parent, property, shared](ColorWidget* picker)
+	                              {
+									  auto prop = FlexKit::MaterialComponent::GetComponent().GetRef(shared->readHandle).GetPropertyByIdx(shared->propertyIdx);
+									  auto rgb	= std::get<FlexKit::RGB>(prop.value);
+
+									  QColorDialog* colorDialog =
+										  new QColorDialog{
+											  QColor{
+												  (int)(rgb.x),
+												  (int)(rgb.y),
+												  (int)(rgb.z),
+												  0xff },
+												  parent };
+
+									  colorDialog->connect(
+										  colorDialog,
+										  &QColorDialog::currentColorChanged,
+										  [handle = materialHandle, ID = property.ID, shared](const QColor& color) mutable
+										  {
+											  FlexKit::int3 rgb_int;
+											  color.getRgb(&rgb_int.x, &rgb_int.y, &rgb_int.z);
+
+											  FlexKit::RGB rgb{
+												 rgb_int.x & 0xf,
+												 rgb_int.y & 0xf,
+												 rgb_int.z & 0xf };
+
+											  shared->readHandle	= shared->writeHandle;
+											  shared->propertyIdx	= FlexKit::MaterialComponent::GetComponent().SetProperty(shared->writeHandle, ID, rgb);
+										  });
+
+									  colorDialog->connect(
+										  colorDialog,
+										  &QDialog::rejected,
+										  [rgb, shared, ID = property.ID]()
+										  {
+											  FlexKit::MaterialComponent::GetComponent().SetProperty(shared->writeHandle, ID, rgb);
+										  });
+
+									  colorDialog->setVisible(true);
+	                              }
+                              );
+                        },
+						[&, parent = panelCtx.inspector->parentWidget(), writeHandle = materialHandle, readHandle = material.handle](FlexKit::RGBA& p)
 						{
-							panelCtx.AddText("Property: " + std::format("{}, {}", p[0], p[1]));
+							struct sharedValues
+							{
+								FlexKit::MaterialHandle writeHandle;
+								FlexKit::MaterialHandle readHandle;
+								uint32_t propertyIdx;
+							};
+							auto shared = std::make_shared<sharedValues>(sharedValues{
+								.writeHandle	= materialHandle,
+								.readHandle		= material.handle,
+								.propertyIdx	= itr
+								});
+
+							panelCtx.AddText("Property: " + std::format("RGBA: {}, {}, {}, {}", p[0], p[1], p[2], p[3]));
+							panelCtx.AddColorPicker(
+								[&, itr, shared]() -> FlexKit::float4
+								{
+									auto prop = FlexKit::MaterialComponent::GetComponent().GetRef(shared->readHandle).GetPropertyByIdx(shared->propertyIdx);
+									auto rgba = std::get<FlexKit::RGBA>(prop.value);
+									return {
+											(float)(rgba.x) / 255.0f,
+											(float)(rgba.y) / 255.0f,
+											(float)(rgba.z) / 255.0f,
+											(float)(rgba.w) / 255.0f,
+									};
+								},
+								[&, itr, parent, property, shared](ColorWidget* picker)
+								{
+									auto prop = FlexKit::MaterialComponent::GetComponent().GetRef(shared->readHandle).GetPropertyByIdx(shared->propertyIdx);
+									auto rgba = std::get<FlexKit::RGBA>(prop.value);
+
+									QColorDialog* colorDialog =
+										new QColorDialog{
+											QColor{
+												(int)(rgba.x),
+												(int)(rgba.y),
+												(int)(rgba.z),
+												(int)(rgba.w) },
+												parent };
+
+									colorDialog->connect(
+										colorDialog,
+										&QColorDialog::currentColorChanged,
+										[handle = materialHandle, ID = property.ID, shared](const QColor& color) mutable
+										{
+											FlexKit::int4 rgb_int;
+											color.getRgb(&rgb_int.x, &rgb_int.y, &rgb_int.z, &rgb_int.w);
+
+											FlexKit::RGBA rgba{
+											   rgb_int.x & 0xff,
+											   rgb_int.y & 0xff,
+											   rgb_int.z & 0xff,
+											   rgb_int.w & 0xff,
+											};
+											
+										    shared->readHandle = shared->writeHandle;
+											shared->propertyIdx = FlexKit::MaterialComponent::GetComponent().SetProperty(shared->writeHandle, ID, rgba);
+										});
+
+									colorDialog->connect(
+										colorDialog,
+										&QDialog::rejected,
+										[rgba, shared, ID = property.ID]()
+										{
+											FlexKit::MaterialComponent::GetComponent().SetProperty(shared->writeHandle, ID, rgba);
+										});
+
+									colorDialog->setVisible(true);
+								}
+							);
 						},
-					    [&](FlexKit::float3& p)
-						{
-							panelCtx.AddText("Property: " + std::format("{}, {}, {}", p[0], p[1], p[2]));
-						},
-					    [&](FlexKit::float4& p)
-						{
-							panelCtx.AddText("Property: " + std::format("{}, {}, {}, {}", p[0], p[1], p[2], p[3]));
-						},
-					    [&](uint& p)
-						{
-						    panelCtx.AddText("Property: " + std::format("{}", p));
-						},
-					    [&](FlexKit::uint2& p)
-						{
-							panelCtx.AddText("Property: " + std::format("{}, {}", p[0], p[1]));
-						},
-					    [&](FlexKit::uint3& p)
-						{	
-					        panelCtx.AddText("Property: " + std::format("{}, {}, {}", p[0], p[1], p[2]));
-						},
-					    [&](FlexKit::uint4& p)
-						{
-		                    panelCtx.AddText("Property: " + std::format("{}, {}, {}, {}", p[0], p[1], p[2], p[3]));
-						}, 
-					    [&](FlexKit::RGB& p)
-						{
-							panelCtx.AddText("Property: " + std::format("{}, {}, {}, {}", p[0], p[1], p[2], p[3]));
-						},
-					    [&](FlexKit::RGBA& p)
-						{
-							panelCtx.AddText("Property: " + std::format("{}, {}, {}, {}", p[0], p[1], p[2], p[3]));
-						},
-						[&](auto&&){}
-					},
-					property.value().value);
-			}
+				        [&](auto&&) {}
+				        }, 
+				    property.value);
+				}
+			};
+		
+		auto materialData = material.GetData_ref();
+		ViewProperties(materialData);
+
+		if (materialData.parent != FlexKit::InvalidHandle)
+		{
+			const auto& parent = materials[materialData.parent];
+			ViewProperties(parent);
 		}
 
 		panelCtx.AddText("Pass Count" + std::format("{}", passes.size()));

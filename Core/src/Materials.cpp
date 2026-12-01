@@ -7,7 +7,7 @@ namespace FlexKit
 {	/************************************************************************************************/
 
 
-	uint16_t MaterialComponentData::PropertyCount() const noexcept
+	uint16_t MaterialComponentData::GetPropertyCount() const noexcept
 	{
 		return (uint16_t)propertyTable.size();
 	}
@@ -64,6 +64,106 @@ namespace FlexKit
 		return propertyTable.Get<2>(idx);
 	}
 
+	template<typename TY>
+	constexpr uint32_t GetVariantID()
+	{
+		constexpr MaterialProperty::ValueVarient v{ std::decay_t<TY>{} };
+		return v.index();
+	}
+
+	MaterialProperty MaterialComponentData::GetPropertyByIdx(uint32_t idx) const noexcept
+	{
+		const auto [size, offset] = GetPropertyByteSizeAndOffset(idx);
+		auto typeIdx = GetPropertyTypeIdx(idx);
+		auto id = GetPropertyID(idx);
+
+		switch (typeIdx)
+		{
+		case GetVariantID<float>():
+		{
+			auto* v = reinterpret_cast<const float*>(propertyBuffer.data() + offset);
+
+			return MaterialProperty(id, *v);
+		}
+		case GetVariantID<float2>():
+		{
+			auto* v = reinterpret_cast<const float2*>(propertyBuffer.data() + offset);
+
+			return MaterialProperty(id, *v);
+		}
+		case GetVariantID<float3>():
+		{
+			auto* v = reinterpret_cast<const float3*>(propertyBuffer.data() + offset);
+
+			return MaterialProperty(id, *v);
+		}
+		case GetVariantID<float4>():
+		{
+			auto* v = reinterpret_cast<const float4*>(propertyBuffer.data() + offset);
+
+			return MaterialProperty(id, *v);
+		}
+		case GetVariantID<uint>():
+		{
+			auto* v = reinterpret_cast<const uint*>(propertyBuffer.data() + offset);
+
+			return MaterialProperty(id, *v);
+		}
+		case GetVariantID<uint2>():
+		{
+			auto* v = reinterpret_cast<const uint2*>(propertyBuffer.data() + offset);
+
+			return MaterialProperty(id, *v);
+		}
+		case GetVariantID<uint3>():
+		{
+			auto* v = reinterpret_cast<const uint3*>(propertyBuffer.data() + offset);
+
+			return MaterialProperty(id, *v);
+		}
+		case GetVariantID<uint4>():
+		{
+			auto* v = reinterpret_cast<const uint4*>(propertyBuffer.data() + offset);
+
+			return MaterialProperty(id, *v);
+		}
+		case GetVariantID<RGB>():
+		{
+			auto* v = reinterpret_cast<const RGB*>(propertyBuffer.data() + offset);
+
+			return MaterialProperty(id, *v);
+		}
+		case GetVariantID<RGBA>():
+		{
+			auto* v = reinterpret_cast<const RGBA*>(propertyBuffer.data() + offset);
+
+			return MaterialProperty(id, *v);
+		}
+		case GetVariantID<ResourceHandle>():
+		{
+			auto* v = reinterpret_cast<const ResourceHandle*>(propertyBuffer.data() + offset);
+
+			return MaterialProperty(id, *v);
+		}
+		case GetVariantID<DescriptorRange>():
+		{
+			auto* v = reinterpret_cast<const DescriptorRange*>(propertyBuffer.data() + offset);
+
+			return MaterialProperty(id, *v);
+		}
+		case GetVariantID<DevicePointer>():
+		{
+			auto* v = reinterpret_cast<const DevicePointer*>(propertyBuffer.data() + offset);
+
+			return MaterialProperty(id, *v);
+		}
+		default:
+			return {};
+		}
+
+		return {};
+	}
+
 	uint32_t MaterialComponentData::FindPropertyIdx(uint32_t ID) const noexcept
 	{
 		using PropertyID_itr = MaterialComponentData::PropertyID_itr;
@@ -85,22 +185,25 @@ namespace FlexKit
 	}
 
 
-	void MaterialComponentData::InsertProperty(uint32_t propertyID, const void* _ptr, uint32_t byteSize, uint8_t typeID) noexcept
+	uint32_t MaterialComponentData::InsertProperty(uint32_t propertyID, const void* _ptr, uint32_t byteSize, uint8_t typeID) noexcept
 	{
 		if (auto idx = FindPropertyIdx(propertyID); idx != 0xffffffff)
 		{
 			auto [size, offset] = GetPropertyByteSizeAndOffset(idx);
 			propertyBuffer.reserve_pow2(propertyBuffer.size() + byteSize);
 			memcpy(propertyBuffer.data() + offset, _ptr, size);
+			return idx;
 		}
 		else
 		{
 			auto byteOffset = (uint16_t)propertyBuffer.size();
+			uint32_t newIdx = (uint32_t)propertyTable.size();
+
 			propertyBuffer.reserve_pow2(propertyBuffer.size() + byteSize);
 			propertyBuffer.resize(propertyBuffer.size() + byteSize);
-
 			propertyTable.push_back(byteOffset, propertyID, typeID);
 			memcpy(propertyBuffer.data() + byteOffset, _ptr, byteSize);
+			return newIdx;
 		}
 	}
 
@@ -532,6 +635,17 @@ namespace FlexKit
 	/************************************************************************************************/
 
 
+	MaterialComponentData& MaterialComponent::MaterialView::GetData_ref()
+	{
+		auto& materials = GetComponent();
+		auto idx = materials.handles[handle];
+		return GetComponent().entries[idx];
+	}
+
+
+	/************************************************************************************************/
+
+
 	bool MaterialComponent::MaterialView::Shared() const
 	{
 		const auto& material = GetComponent()[handle];
@@ -564,7 +678,7 @@ namespace FlexKit
 	uint32_t MaterialComponent::MaterialView::GetPropertyCount() const noexcept
 	{
 		const auto& material = GetComponent()[handle];
-		return material.PropertyCount();
+		return material.GetPropertyCount();
 	}
 	
 
@@ -573,106 +687,11 @@ namespace FlexKit
 
 	std::optional<MaterialProperty> MaterialComponent::MaterialView::GetPropertyByIndex(const uint32_t idx) const noexcept
 	{
-		const auto& material = GetComponent()[handle];
-		const auto propCount = material.PropertyCount();
-		if (idx >= propCount)
+		auto& material = GetComponent().GetRef(handle);
+		if (idx >= material.GetPropertyCount())
 			return {};
 
-		const auto [size, offset] = material.GetPropertyByteSizeAndOffset(idx);
-		auto typeIdx = material.GetPropertyTypeIdx(idx);
-		auto id = material.GetPropertyID(idx);
-
-		switch (typeIdx)
-		{
-		case 0:
-		    {
-			    auto* v = reinterpret_cast<const float*>(material.propertyBuffer.data() + offset);
-				
-				return MaterialProperty(id, *v);
-		    }	
-		case 1:
-		    {
-			    auto* v = reinterpret_cast<const float2*>(material.propertyBuffer.data() + offset);
-
-			    return MaterialProperty(id, *v);
-		    }
-		case 2:
-			{
-				auto* v = reinterpret_cast<const float3*>(material.propertyBuffer.data() + offset);
-
-				return MaterialProperty(id, *v);
-			}
-		case 3:
-		{
-			auto* v = reinterpret_cast<const float4*>(material.propertyBuffer.data() + offset);
-
-			return MaterialProperty(id, *v);
-		}
-		case 4:
-		{
-			auto* v = reinterpret_cast<const float4*>(material.propertyBuffer.data() + offset);
-
-			return MaterialProperty(id, *v);
-		}
-		case 5:
-		{
-			auto* v = reinterpret_cast<const uint*>(material.propertyBuffer.data() + offset);
-
-			return MaterialProperty(id, *v);
-		}
-		case 6:
-		{
-			auto* v = reinterpret_cast<const uint2*>(material.propertyBuffer.data() + offset);
-
-			return MaterialProperty(id, *v);
-		}
-		case 7:
-		{
-			auto* v = reinterpret_cast<const uint3*>(material.propertyBuffer.data() + offset);
-
-			return MaterialProperty(id, *v);
-		}
-		case 8:
-		{
-			auto* v = reinterpret_cast<const uint4*>(material.propertyBuffer.data() + offset);
-
-			return MaterialProperty(id, *v);
-		}
-		case 9:
-		{
-			auto* v = reinterpret_cast<const RGB*>(material.propertyBuffer.data() + offset);
-
-			return MaterialProperty(id, *v);
-		}
-		case 10:
-		{
-			auto* v = reinterpret_cast<const RGBA*>(material.propertyBuffer.data() + offset);
-
-			return MaterialProperty(id, *v);
-		}
-		case 11:
-		{
-			auto* v = reinterpret_cast<const ResourceHandle*>(material.propertyBuffer.data() + offset);
-
-			return MaterialProperty(id, *v);
-		}
-		case 12:
-		{
-			auto* v = reinterpret_cast<const DescriptorRange*>(material.propertyBuffer.data() + offset);
-
-			return MaterialProperty(id, *v);
-		}
-		case 13:
-		{
-			auto* v = reinterpret_cast<const DevicePointer*>(material.propertyBuffer.data() + offset);
-
-			return MaterialProperty(id, *v);
-		}
-		default:
-			return {};
-		}
-
-		return {};
+		return material.GetPropertyByIdx(idx);
 	}
 
 	/************************************************************************************************/
