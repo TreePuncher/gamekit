@@ -17,7 +17,7 @@ namespace FlexKit
 
 
 		MultiField(iAllocator& IN_allocator) : 
-			allocator{ IN_allocator } {}
+			allocator	{ IN_allocator } {}
 
 
 		MultiField(const MultiField& rhs) : 
@@ -59,7 +59,7 @@ namespace FlexKit
 		}
 
 
-		MultiField& operator = (MultiField&& rhs)
+		MultiField& operator = (MultiField&& rhs) noexcept
 		{
 			allocator	= rhs.allocator;
 			fields		= rhs.fields;
@@ -88,7 +88,8 @@ namespace FlexKit
 			_Apply(
 				[&]<size_t fieldID, typename Field_TY>(auto * field)
 				{
-					allocator->free(field);
+					if (allocator)
+					    allocator->free(field);
 					std::get<fieldID>(fields) = nullptr;
 				});
 		}
@@ -498,6 +499,10 @@ namespace FlexKit
 				return next;
 			}
 
+			size_t operator - (const Iterator_t& rhs) const noexcept
+			{
+				return std::get<0>(_ptrs) - std::get<0>(rhs._ptrs);
+			}
 
 			bool operator < (const Iterator_t& rhs) const
 			{

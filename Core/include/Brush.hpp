@@ -29,12 +29,13 @@ namespace FlexKit
 
 		struct MaterialProperties
 		{
-			float3		albedo		= float3{ 1.0f, 1.0f, 1.0f };
-			float		kS			= 0.5f;
-			float		IOR			= 0.45f;
-			float		roughness	= 0.5f;
-			float		anisotropic	= 0.0f;
-			float		metallic	= 0.0f;
+			using RGBA = Vect<4, uint8_t, false>;
+		    RGBA	albedo		= RGBA{ 0xff, 0xff, 0xff };
+			float	kS			= 0.5f;
+			float	IOR			= 0.45f;
+			float	roughness	= 0.5f;
+			float	anisotropic	= 0.0f;
+			float	metallic	= 0.0f;
 
 			uint32_t			textureCount	= 0;
 			uint32_t			textureChannels = 0;

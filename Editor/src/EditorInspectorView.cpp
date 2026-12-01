@@ -55,13 +55,23 @@ QLabel* ComponentViewPanelContext::AddText(const std::string txt)
 /************************************************************************************************/
 
 
+class FilteredInputBox : public QTextEdit {
+	using QTextEdit::QTextEdit;
+
+	virtual  bool eventFilter(QObject *obj, QEvent *event) override
+	{
+
+		return false;
+	}
+};
+
 QTextEdit* ComponentViewPanelContext::AddInputBox(const std::string txt, FieldUpdateCallback update, FieldChangeCallback change)
 {
 	std::string initial;
 	update(initial);
 
 	auto label      = new QLabel{ txt.c_str() };
-	auto inputBox   = new QTextEdit{ initial.c_str() };
+	auto inputBox   = new FilteredInputBox{ initial.c_str() };
 
 	label->setSizePolicy(QSizePolicy::Policy::Minimum, QSizePolicy::Policy::Minimum);
 	inputBox->setSizePolicy(QSizePolicy::Policy::MinimumExpanding, QSizePolicy::Policy::Fixed);
@@ -72,7 +82,10 @@ QTextEdit* ComponentViewPanelContext::AddInputBox(const std::string txt, FieldUp
 	inputBox->connect(
 		inputBox,
 		&QTextEdit::textChanged,
-		[=] { change(inputBox->toPlainText().toStdString()); });
+		[=] {
+			if (inputBox->hasFocus())
+				change(inputBox->toPlainText().toStdString());
+		});
 
 	auto timer = new QTimer{ inputBox };
 
@@ -80,6 +93,9 @@ QTextEdit* ComponentViewPanelContext::AddInputBox(const std::string txt, FieldUp
 	timer->connect(timer, &QTimer::timeout,
 		[=]
 		{
+			if (inputBox->hasFocus())
+				return;
+
 			std::string newText;
 			update(newText);
 

@@ -89,7 +89,7 @@ namespace FlexKit
 	}
 #endif
 
-	float4x4 GetLT_Internal(uint32_t);
+	double4x4 GetLT_Internal(uint32_t);
 
 
 	/************************************************************************************************/
@@ -483,15 +483,16 @@ namespace FlexKit
 	/************************************************************************************************/
 
 
-	float4x4 GetLT_Internal(uint32_t idx)
+	double4x4 GetLT_Internal(uint32_t idx)
 	{
 		const auto	index	= _SNHandleToIndex(idx);
 		LT_Entry	TRS		= SceneNodeTable.LT[idx];
-		
+		bool sf				= (SceneNodeTable.Flags[idx] & SceneNodes::SCALE) != 0;
+
 		return
-			Quaternion2Matrix(TRS.R) *
-			ScaleMatrix(TRS.S) *
-			TranslationMatrix(TRS.T);
+				TranslationMatrix(TRS.T) *
+				ScaleMatrix(sf ? TRS.S : float3{ 1.0f, 1.0f, 1.0f }) *
+				Quaternion2Matrix(TRS.R);
 	}
 
 
@@ -577,7 +578,7 @@ namespace FlexKit
 
 		const auto tmp2 = Matrix2Quat(wt).Conjugate();
 
-		Local.R = in * tmp2;
+		Local.R = tmp2 * in;
 
 		SetLocal(node, &Local);
 		SetFlag(node, SceneNodes::DIRTY);
@@ -613,7 +614,7 @@ namespace FlexKit
 			const auto parentFlag   = SceneNodeTable.Flags[_SNHandleToIndex(SceneNodeTable.Nodes[itr].parent)];
 			const auto scaleFlag    = flag & SceneNodes::SCALE;
 
-			if((flag & SceneNodes::DIRTY) && !(SceneNodes::UPDATED) || (parentFlag & SceneNodes::UPDATED) | flag )
+			if((flag & SceneNodes::DIRTY) || (parentFlag & SceneNodes::UPDATED))
 			{
 				LT_Entry TRS = GetLocal(SceneNodeTable.Nodes[itr].handle);
 

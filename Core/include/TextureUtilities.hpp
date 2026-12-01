@@ -133,31 +133,9 @@ namespace FlexKit
 	/************************************************************************************************/
 
 
-	struct RGB
-	{
-		std::byte Red;
-		std::byte Green;
-		std::byte Blue;
-	};
 
-
-	struct RGBA
-	{
-		std::byte Red;
-		std::byte Green;
-		std::byte Blue;
-		std::byte Alpha;
-
-		RGBA& operator = (const RGB& rhs) noexcept
-		{
-			Red		= rhs.Red;
-			Green	= rhs.Green;
-			Blue	= rhs.Blue;
-
-			return *this;
-		}
-	};
-
+	using RGB	= Vect<3, uint8_t, false>;
+	using RGBA	= Vect<4, uint8_t, false>;
 
 	/************************************************************************************************/
 

@@ -135,10 +135,16 @@ namespace FlexKit
 			});
 
 		auto node		= GetSceneNode(gameObject);
-		auto& meshes	= GetComponent()[brush].meshes;
+		auto& brushData = GetComponent()[brush];
+		auto& meshes	= brushData.meshes;
+		brushData.meshes.push_back(triMesh);
+		brushData.node = node != InvalidHandle ? node : GetZeroedNode();
 
-		GetComponent()[brush].meshes.push_back(triMesh);
-		GetComponent()[brush].node = node != InvalidHandle ? node : GetZeroedNode();
+		Apply(gameObject,
+			[&](MaterialView& material)
+			{
+				brushData.material = material;
+			});
 	}
 
 
@@ -689,6 +695,12 @@ namespace FlexKit
 		}
 
 		SetBoundingSphereFromMesh(gameObject);
+
+		Apply(gameObject, 
+		    [&](MaterialView& material)
+		    {
+				brush->SetMaterial(material);
+		    });
 	}
 
 
@@ -1859,12 +1871,12 @@ namespace FlexKit
 
 		if (material != InvalidHandle)
 		{
-			const auto albedo		= materials.GetPropertyOr<float4>(material, GetCRCGUID(PBR_ALBEDO), { 0.7f, 0.7f, 0.7f, 0.3f });
-			const auto specular		= materials.GetPropertyOr<float4>(material, GetCRCGUID(PBR_SPECULAR), { 1.0f, 1.0f, 1.0f, 1.0f });
+			const auto albedo		= materials.GetPropertyOr<RGBA>(material,	GetCRCGUID(PBR_ALBEDO),		DefaultAlbedo);
+			const auto specular		= materials.GetPropertyOr<RGBA>(material,	GetCRCGUID(PBR_SPECULAR),	DefaultSpecular);
 			const auto roughness	= materials.GetPropertyOr<float>(material,	GetCRCGUID(PBR_ROUGHNESS), 1.0f);
 			const auto metal		= materials.GetPropertyOr<float>(material,	GetCRCGUID(PBR_METAL), 1.0f);
 
-			constants.albedo		= albedo.xyz();
+			constants.albedo		= albedo;
 			constants.roughness		= roughness;
 			constants.kS			= specular.x;
 			constants.metallic		= metal;
@@ -1878,7 +1890,7 @@ namespace FlexKit
 		}
 		else
 		{
-			constants.albedo			= float3{ 0.7f, 0.7f, 0.7f };
+			constants.albedo			= { (uint8_t)(0xff * 0.7f), (uint8_t)(0xff * 0.7f), (uint8_t)(0xff * 0.7f), (uint8_t)(0xff * 0.3f) };
 			constants.roughness			= 0.7f;
 			constants.kS				= 1.0f;
 			constants.metallic			= 0.0f;

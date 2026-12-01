@@ -861,8 +861,6 @@ namespace FlexKit
 
 		pendingGPUTasks.clear();
 
-		ClearGBuffer(frameGraph, gbuffer);
-
 		//auto& depthPass = DepthPrePass(dispatcher, frameGraph, camera, passes, depthTarget.Get(), temporary);
 
 		auto& animationResources =
@@ -1085,83 +1083,6 @@ namespace FlexKit
 		GatherPassesTask&				passes,
 		iAllocator&						allocator)
 	{
-#if 0
-		return frameGraph.BuildSharedConstants<UpdatePBRBrushConstants>(
-			[&](FrameGraphNodeBuilder& builder) -> BrushConstants
-			{
-				builder.AddDataDependency(passes);
-
-				return BrushConstants
-					{
-						.node				= builder.GetNodeHandle(),
-						.constants			= builder.CreateConstantBuffer(),
-						.getConstantBuffer	= CreateOnceReserveBuffer2(builder.GetResources(), allocator),
-						.passes				= passes,
-						.entityTable		= Vector<uint32_t>{ allocator },
-					};
-			},
-			[](BrushConstants& data, FrameResources& resources, iAllocator& localAllocator) // before submission task sections begin
-			{
-				const auto& materials	= MaterialComponent::GetComponent();
-				const auto& brushes		= data.passes.GetData().solid;
-				
-				data.entityTable.reserve(brushes.size());
-
-				size_t offset = 0;
-				for (const auto& brush : brushes)
-				{
-					data.entityTable.push_back((uint32_t)offset);
-					offset += Max(materials[brush.brush->material].subMaterials.size(), 1);
-				}
-
-				resources.objects[data.constants].constantBuffer = &data.GetConstantBuffer(offset);
-			},
-			[](BrushConstants& data, iAllocator& localAllocator) // in parallel with all other tasks
-			{
-				const	auto& brushes			= data.passes.GetData().solid;
-				const	auto& materials			= MaterialComponent::GetComponent();
-						auto& constantBuffer	= data.GetConstantBuffer();
-
-				for (auto& brush : brushes)
-				{
-					const	auto&	mainMaterial	= materials[brush.brush->material];
-					const	auto&	subMaterials	= mainMaterial.subMaterials;
-							auto	constants		= brush->GetConstants();
-
-					if (subMaterials.size())
-					{
-						for (const auto& sm : subMaterials)
-						{
-							const auto& subMaterial = materials[sm];
-
-							constants.MP.textureChannels =
-								subMaterial.HasTexture(GetTypeGUID(ALBEDO)) << 0 |
-								subMaterial.HasTexture(GetTypeGUID(NORMAL)) << 1 |
-								subMaterial.HasTexture(GetTypeGUID(METALLICROUGHNESS)) << 2;
-
-							constants.MP.textureCount = subMaterial.textures.size();
-
-							for (auto&& [idx, texture] : enumerate(subMaterial.textures))
-								constants.textureHandles[idx] = uint4{ 256, 256, texture.to_uint() };
-
-							constantBuffer.Push(constants);
-						}
-					}
-					else
-					{
-						constants.MP.textureChannels =
-							mainMaterial.HasTexture(GetTypeGUID(ALBEDO)) << 0 |
-							mainMaterial.HasTexture(GetTypeGUID(NORMAL)) << 1 |
-							mainMaterial.HasTexture(GetTypeGUID(METALLICROUGHNESS)) << 2;
-
-						constants.MP.textureCount = mainMaterial.textures.size();
-
-						constantBuffer.Push(constants);
-					}
-				}
-			});
-#endif
-		
 		struct AllocateConstants
         {};
 
@@ -1208,6 +1129,8 @@ namespace FlexKit
 									persistent.Free(constants);
 								    materialView->SetProperty(PBRConstantsID, constantAlloc.value().devicePtr);
 									materialView->SetProperty(PBRConstantsLastUpdateID, counter);
+
+									auto res = materialView->GetProperty<DevicePointer>(PBRConstantsID);
 
 								    auto pbrConstants = brush->GetPBRConstants();
 									auto tmpSpace = cctx.Reserve(sizeof(pbrConstants));

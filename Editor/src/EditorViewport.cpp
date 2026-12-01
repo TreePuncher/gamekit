@@ -844,6 +844,9 @@ EditorViewport::EditorViewport(EditorRenderer& IN_renderer, SelectionContext& IN
 			auto& materials = FlexKit::MaterialComponent::GetComponent();
 			auto material = materials.CreateMaterial();
 
+			materials.SetProperty(material, GetCRCGUID(PBR_ALBEDO),		RGBA{ 0xff, 0xff, 0xff, 0xff });
+			materials.SetProperty(material, GetCRCGUID(PBR_SPECULAR),	RGBA{ 0xff, 0xff, 0xff, 0xff });
+
 			materials.Add2Pass(material, GBufferStaticPassID);
 			materials.Add2Pass(material, FlexKit::PassHandle{ GetCRCGUID(PBR_CLUSTERED_DEFERRED) });
 			materials.Add2Pass(material, FlexKit::PassHandle{ GetCRCGUID(SHADOWMAPPASS) });

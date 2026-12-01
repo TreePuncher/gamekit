@@ -2006,7 +2006,7 @@ namespace FlexKit
 							if (subMaterial.textureDescriptors.size != 0)
 								ctx.SetGraphicsDescriptorSet(0, subMaterial.textureDescriptors);
 
-							const DevicePointer pbrConstants = GetProperty<DevicePointer>(material, PBRConstantsID).value_or(0);
+							const DevicePointer pbrConstants = materials.GetProperty<DevicePointer>(material.handle, PBRConstantsID).value_or(0);
 							ctx.SetGraphicsConstantBufferView(1, pbrConstants);
 
 							ctx.DrawIndexed(

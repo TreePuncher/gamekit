@@ -468,35 +468,35 @@ namespace FlexKit
 					{
 					case 1:
 					{
-						auto r = inputView[{ x, y }].Red;
-						outputView[{x, y}] = {
-							.Red	= std::byte(r),
-							.Green	= std::byte(r),
-							.Blue	= std::byte(r),
-							.Alpha	= std::byte(0xff)
+						auto r = inputView[{ x, y }].x;
+						outputView[{x, y}] = RGBA{
+							r,
+							r,
+							r,
+							0xff
 						};
 					}	break;
 					case 2:
 					{
-						auto r = inputView[{ x, y }].Red;
-						auto g = inputView[{ x, y }].Green;
-						outputView[{x, y}] = {
-							.Red	= std::byte(r),
-							.Green	= std::byte(g),
-							.Blue	= std::byte(0x00),
-							.Alpha	= std::byte(0xff)
+						auto r = inputView[{ x, y }].x;
+						auto g = inputView[{ x, y }].y;
+						outputView[{x, y}] = RGBA{
+							r,
+							g,
+							0x00,
+							0xff
 						};
 					}	break;
 					case 3:
 					{
-						auto r = inputView[{ x, y }].Red;
-						auto g = inputView[{ x, y }].Green;
-						auto b = inputView[{ x, y }].Blue;
-						outputView[{x, y}] = {
-							.Red	= std::byte(r),
-							.Green	= std::byte(g),
-							.Blue	= std::byte(b),
-							.Alpha	= std::byte(0xff)
+						auto r = inputView[{ x, y }].x;
+						auto g = inputView[{ x, y }].y;
+						auto b = inputView[{ x, y }].z;
+						outputView[{x, y}] = RGBA{
+							r,
+							g,
+							b,
+							0xff
 						};
 					}	break;
 					case 4:

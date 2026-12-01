@@ -377,6 +377,7 @@ SceneOutliner::SceneOutliner(EditorViewport& IN_viewport, QWidget *parent) :
 
 SceneOutliner::~SceneOutliner()
 {
+	timer->stop();
 }
 
 

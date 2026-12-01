@@ -71,6 +71,7 @@ struct MaterialEditorComponent final : public IEditorComponent
 
 		auto passes = material.GetPasses();
 		auto subMaterials = material.HasSubMaterials();
+
 		panelCtx.AddText("Passes");
 
 		if (passes.size())
@@ -82,14 +83,80 @@ struct MaterialEditorComponent final : public IEditorComponent
 			panelCtx.Pop();
 		}
 
-		if (passes.size())
+		if (subMaterials)
 		{
 			panelCtx.PushVerticalLayout();
-			for (auto& pass : passes)
-				panelCtx.AddText(std::string{} + std::format("{}", pass.to_uint()));
+			for (auto& m : material.GetSubMaterials())
+				panelCtx.AddText(std::string{} + std::format("{}", m.to_uint()));
 
 			panelCtx.Pop();
 		}
+
+
+		if (subMaterials)
+		{
+			panelCtx.PushVerticalLayout();
+			for (auto& m : material.GetSubMaterials())
+				panelCtx.AddText(std::string{} + std::format("{}", m.to_uint()));
+
+			panelCtx.Pop();
+		}
+
+
+		auto propertyCount = material.GetPropertyCount();
+		for (uint32_t itr = 0; itr < propertyCount; itr++)
+		{
+			auto property = material.GetPropertyByIndex(itr);
+			if (property)
+			{
+				std::visit(
+					Overloaded{
+					    [&](const float& p)
+					    {
+							panelCtx.AddText("Property: " + std::format("{}", p));
+					    },
+					    [&](FlexKit::float2& p)
+						{
+							panelCtx.AddText("Property: " + std::format("{}, {}", p[0], p[1]));
+						},
+					    [&](FlexKit::float3& p)
+						{
+							panelCtx.AddText("Property: " + std::format("{}, {}, {}", p[0], p[1], p[2]));
+						},
+					    [&](FlexKit::float4& p)
+						{
+							panelCtx.AddText("Property: " + std::format("{}, {}, {}, {}", p[0], p[1], p[2], p[3]));
+						},
+					    [&](uint& p)
+						{
+						    panelCtx.AddText("Property: " + std::format("{}", p));
+						},
+					    [&](FlexKit::uint2& p)
+						{
+							panelCtx.AddText("Property: " + std::format("{}, {}", p[0], p[1]));
+						},
+					    [&](FlexKit::uint3& p)
+						{	
+					        panelCtx.AddText("Property: " + std::format("{}, {}, {}", p[0], p[1], p[2]));
+						},
+					    [&](FlexKit::uint4& p)
+						{
+		                    panelCtx.AddText("Property: " + std::format("{}, {}, {}, {}", p[0], p[1], p[2], p[3]));
+						}, 
+					    [&](FlexKit::RGB& p)
+						{
+							panelCtx.AddText("Property: " + std::format("{}, {}, {}, {}", p[0], p[1], p[2], p[3]));
+						},
+					    [&](FlexKit::RGBA& p)
+						{
+							panelCtx.AddText("Property: " + std::format("{}, {}, {}, {}", p[0], p[1], p[2], p[3]));
+						},
+						[&](auto&&){}
+					},
+					property.value().value);
+			}
+		}
+
 		panelCtx.AddText("Pass Count" + std::format("{}", passes.size()));
 		panelCtx.AddButton("Add Pass", [&]() {});
 	}

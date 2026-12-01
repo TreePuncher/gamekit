@@ -3277,7 +3277,7 @@ namespace FlexKit
 			Z.z = std::sin( dZ1_2 );
 			Z.w = std::cos( dZ1_2 );
 
-			( *this ) = X * Y * Z;
+			( *this ) = Z * Y * X;
 		}
 
 

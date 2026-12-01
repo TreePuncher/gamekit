@@ -174,6 +174,7 @@ namespace
 
             cameraUpdate.AddInput(transformUpdate);
 
+            ClearGBuffer(frameGraph, gbuffer);
             ClearDepthBuffer(frameGraph, depthBuffer.Get(), 1.0f);
 
             DrawSceneDescription sceneDesc{

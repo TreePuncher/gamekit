@@ -77,11 +77,13 @@ void TransformEditorComponent::Inspect(ComponentViewPanelContext& panelCtx, Flex
 		"X",
 		[&](std::string& txt)
 		{
+			return;
 			auto pos = sceneNodeView.GetPosition();
 			txt = fmt::format("{}", pos.x);
 		},
 		[&, positionTxt = positionTxt](const std::string& txt)
 		{
+			return;
 			char* p;
 			const float x = strtof(txt.c_str(), &p);
 			if (!*p)
@@ -101,11 +103,13 @@ void TransformEditorComponent::Inspect(ComponentViewPanelContext& panelCtx, Flex
 		"Y",
 		[&](std::string& txt)
 		{
+			return;
 			auto pos = sceneNodeView.GetPosition();
 			txt = fmt::format("{}", pos.y);
 		},
 		[&, positionTxt = positionTxt](const std::string& txt)
 		{
+			return;
 			char* p;
 			const float y = strtof(txt.c_str(), &p);
 			if (!*p)
@@ -115,7 +119,7 @@ void TransformEditorComponent::Inspect(ComponentViewPanelContext& panelCtx, Flex
 				if (position.y != y)
 				{
 					position.y = y;
-					sceneNodeView.SetPosition(position);
+					//sceneNodeView.SetPosition(position);
 					positionTxt->setText(fmt::format("Position: [{}, {}, {}]", position.x, position.y, position.z).c_str());
 				}
 			}
@@ -125,11 +129,13 @@ void TransformEditorComponent::Inspect(ComponentViewPanelContext& panelCtx, Flex
 		"Z",
 		[&](std::string& txt)
 		{
+			return;
 			auto pos = sceneNodeView.GetPosition();
 			txt = fmt::format("{}", pos.z);
 		},
 		[&, positionTxt = positionTxt](const std::string& txt)
 		{
+			return;
 			char* p;
 			const float z = strtof(txt.c_str(), &p);
 			if (!*p)
@@ -139,7 +145,7 @@ void TransformEditorComponent::Inspect(ComponentViewPanelContext& panelCtx, Flex
 				if (position.z != z)
 				{
 					position.z = z;
-					sceneNodeView.SetPosition(position);
+					//sceneNodeView.SetPosition(position);
 					positionTxt->setText(fmt::format("Position: [{}, {}, {}]", position.x, position.y, position.z).c_str());
 				}
 			}
@@ -160,6 +166,7 @@ void TransformEditorComponent::Inspect(ComponentViewPanelContext& panelCtx, Flex
 		},
 		[&, positionTxt = positionTxt](const std::string& txt)
 		{
+			return;
 			char* p;
 			const float x = strtof(txt.c_str(), &p);
 			if (!*p)
@@ -169,7 +176,7 @@ void TransformEditorComponent::Inspect(ComponentViewPanelContext& panelCtx, Flex
 				if (position.x != x)
 				{
 					position.x = x;
-					sceneNodeView.SetPositionL(position);
+					//sceneNodeView.SetPositionL(position);
 					positionTxt->setText(fmt::format("Position: [{}, {}, {}]", position.x, position.y, position.z).c_str());
 				}
 			}
@@ -184,6 +191,7 @@ void TransformEditorComponent::Inspect(ComponentViewPanelContext& panelCtx, Flex
 		},
 		[&, positionTxt = positionTxt](const std::string& txt)
 		{
+			return;
 			char* p;
 			const float y = strtof(txt.c_str(), &p);
 			if (!*p)
@@ -193,7 +201,7 @@ void TransformEditorComponent::Inspect(ComponentViewPanelContext& panelCtx, Flex
 				if (position.y != y)
 				{
 					position.y = y;
-					sceneNodeView.SetPositionL(position);
+					//sceneNodeView.SetPositionL(position);
 					positionTxt->setText(fmt::format("Position: [{}, {}, {}]", position.x, position.y, position.z).c_str());
 				}
 			}
@@ -208,6 +216,7 @@ void TransformEditorComponent::Inspect(ComponentViewPanelContext& panelCtx, Flex
 		},
 		[&, positionTxt = positionTxt](const std::string& txt)
 		{
+			return;
 			char* p;
 			const float z = strtof(txt.c_str(), &p);
 			if (!*p)
@@ -217,7 +226,7 @@ void TransformEditorComponent::Inspect(ComponentViewPanelContext& panelCtx, Flex
 				if (position.z != z)
 				{
 					position.z = z;
-					sceneNodeView.SetPositionL(position);
+					//sceneNodeView.SetPositionL(position);
 					positionTxt->setText(fmt::format("Position: [{}, {}, {}]", position.x, position.y, position.z).c_str());
 				}
 			}
@@ -231,6 +240,7 @@ void TransformEditorComponent::Inspect(ComponentViewPanelContext& panelCtx, Flex
 		"X",
 		[&](std::string& txt)
 		{
+			return;
 			auto scale = sceneNodeView.GetScale();
 			txt = fmt::format("{}", scale.x);
 		},
@@ -245,7 +255,7 @@ void TransformEditorComponent::Inspect(ComponentViewPanelContext& panelCtx, Flex
 				if (scale.x != x)
 				{
 					scale.x = x;
-					sceneNodeView.SetScale(scale);
+					//sceneNodeView.SetScale(scale);
 				}
 			}
 		});
@@ -254,6 +264,7 @@ void TransformEditorComponent::Inspect(ComponentViewPanelContext& panelCtx, Flex
 		"Y",
 		[&](std::string& txt)
 		{
+			return;
 			auto scale = sceneNodeView.GetScale();
 			txt = fmt::format("{}", scale.y);
 		},
@@ -268,7 +279,7 @@ void TransformEditorComponent::Inspect(ComponentViewPanelContext& panelCtx, Flex
 				if (scale.y != y)
 				{
 					scale.y = y;
-					sceneNodeView.SetScale(scale);
+					//sceneNodeView.SetScale(scale);
 				}
 			}
 		});
@@ -277,6 +288,7 @@ void TransformEditorComponent::Inspect(ComponentViewPanelContext& panelCtx, Flex
 		"Z",
 		[&](std::string& txt)
 		{
+			return;
 			auto scale = sceneNodeView.GetScale();
 			txt = fmt::format("{}", scale.z);
 		},
@@ -291,7 +303,7 @@ void TransformEditorComponent::Inspect(ComponentViewPanelContext& panelCtx, Flex
 				if (scale.z != z)
 				{
 					scale.z = z;
-					sceneNodeView.SetScale(scale);
+					//sceneNodeView.SetScale(scale);
 				}
 			}
 		});
@@ -304,9 +316,10 @@ void TransformEditorComponent::Inspect(ComponentViewPanelContext& panelCtx, Flex
 		[&](std::string& txt)
 		{
 			auto q = sceneNodeView.GetOrientation();
-			txt = fmt::format("{}", q.x);
+			const float x_angle = atan2f(2.0f * (q.w * q.x + q.y * q.z), 1.0f - 2.0f * (q.x * q.x + q.y * q.y));
+			txt = fmt::format("{}", -FlexKit::RadToDegree(x_angle));
 		},
-		[&, positionTxt = positionTxt](const std::string& txt)
+		[&](const std::string& txt)
 		{
 			char* p;
 			const float x = strtof(txt.c_str(), &p);
@@ -314,11 +327,15 @@ void TransformEditorComponent::Inspect(ComponentViewPanelContext& panelCtx, Flex
 			{
 				auto q = sceneNodeView.GetOrientation();
 
-				if (q.x != x)
-				{
-					q.x = x;
-					sceneNodeView.SetOrientation(q);
-				}
+				const float y_angle = FlexKit::fpi / -2.0f + 2 * atan2f(sqrtf(1 + 2.0f * (q.w * q.y - q.x * q.z)), sqrtf(1 - 2.0f * (q.w * q.y - q.x * q.z)));
+				const float z_angle = atan2f(2.0f * (q.w * q.z + q.x * q.y), 1.0f - 2.0f * (q.y * q.y + q.z * q.z));
+
+				Quaternion Q2{
+					x,
+					FlexKit::RadToDegree(y_angle),
+					FlexKit::RadToDegree(z_angle)};
+
+				sceneNodeView.SetOrientation(Q2);
 			}
 		});
 
@@ -327,20 +344,25 @@ void TransformEditorComponent::Inspect(ComponentViewPanelContext& panelCtx, Flex
 		[&](std::string& txt)
 		{
 			auto q = sceneNodeView.GetOrientation();
-			txt = fmt::format("{}", q.y);
+			const float y_angle = FlexKit::fpi / -2.0f + 2.0f * atan2f(sqrtf(1.0f + 2.0f * (q.w * q.y - q.x * q.z)), sqrtf(1.0f - 2.0f * (q.w * q.y - q.x * q.z)));
+			txt = fmt::format("{}", -FlexKit::RadToDegree(y_angle));
 		},
-		[&, positionTxt = positionTxt](const std::string& txt)
+		[&](const std::string& txt)
 		{
 			char* p;
 			const float y = strtof(txt.c_str(), &p);
 			if (!*p)
 			{
 				auto q = sceneNodeView.GetOrientation();
-				if (q.y != y)
-				{
-					q.y = y;
-					sceneNodeView.SetOrientation(q);
-				}
+				const float x_angle = atan2f(2.0f * (q.w * q.x + q.y * q.z), 1.0f - 2.0f * (q.x * q.x + q.y * q.y));
+				const float z_angle = atan2f(2.0f * (q.w * q.z + q.x * q.y), 1.0f - 2.0f * (q.y * q.y + q.z * q.z));
+
+				auto q2 = Quaternion{
+					FlexKit::RadToDegree(x_angle),
+					y,
+					FlexKit::RadToDegree(z_angle)};
+
+				sceneNodeView.SetOrientation(q2);
 			}
 		});
 
@@ -349,44 +371,25 @@ void TransformEditorComponent::Inspect(ComponentViewPanelContext& panelCtx, Flex
 		[&](std::string& txt)
 		{
 			auto q = sceneNodeView.GetOrientation();
-			txt = fmt::format("{}", q.z);
+			const float z_angle = atan2f(2.0f * (q.w * q.z + q.x * q.y), 1.0f - 2.0f * (q.y * q.y + q.z * q.z));
+			txt = fmt::format("{}", -FlexKit::RadToDegree(z_angle));
 		},
-		[&, positionTxt = positionTxt](const std::string& txt)
+		[&](const std::string& txt)
 		{
 			char* p;
 			const float z = strtof(txt.c_str(), &p);
 			if (!*p)
 			{
 				auto q = sceneNodeView.GetOrientation();
+				const float x_angle = atan2f(2.0f * (q.w * q.x + q.y * q.z), 1.0f - 2.0f * (q.x * q.x + q.y * q.y));
+				const float y_angle = FlexKit::fpi / -2.0f + 2.0f * atan2f(sqrtf(1.0f + 2.0f * (q.w * q.y - q.x * q.z)), sqrtf(1.0f - 2.0f * (q.w * q.y - q.x * q.z)));
 
-				if (q.z != z)
-				{
-					q.z = z;
-					sceneNodeView.SetOrientation(q);
-				}
-			}
-		});
-
-	panelCtx.AddInputBox(
-		"W",
-		[&](std::string& txt)
-		{
-			auto q = sceneNodeView.GetOrientation();
-			txt = fmt::format("{}", q.w);
-		},
-		[&](const std::string& txt)
-		{
-			char* p;
-			const float w = strtof(txt.c_str(), &p);
-			if (!*p)
-			{
-				auto q = sceneNodeView.GetOrientation();
-
-				if (q.w != w)
-				{
-					q.w = w;
-					sceneNodeView.SetOrientation(q);
-				}
+				sceneNodeView.SetOrientation(
+					Quaternion{
+						FlexKit::RadToDegree(x_angle),
+						FlexKit::RadToDegree(y_angle),
+						z,
+				});
 			}
 		});
 
@@ -399,9 +402,10 @@ void TransformEditorComponent::Inspect(ComponentViewPanelContext& panelCtx, Flex
 		[&](std::string& txt)
 		{
 			auto q = sceneNodeView.GetOrientationL();
-			txt = fmt::format("{}", q.x);
+			const float x_angle = -atan2f(2.0f * (q.w * q.x + q.y * q.z), 1.0f - 2.0f * (q.x * q.x + q.y * q.y));
+			txt = fmt::format("{}", FlexKit::RadToDegree(x_angle));
 		},
-		[&, positionTxt = positionTxt](const std::string& txt)
+		[&](const std::string& txt)
 		{
 			char* p;
 			const float x = strtof(txt.c_str(), &p);
@@ -409,11 +413,15 @@ void TransformEditorComponent::Inspect(ComponentViewPanelContext& panelCtx, Flex
 			{
 				auto q = sceneNodeView.GetOrientationL();
 
-				if (q.x != x)
-				{
-					q.x = x;
-					sceneNodeView.SetOrientationL(q);
-				}
+				const float y_angle = FlexKit::fpi / -2.0f + 2 * atan2f(sqrtf(1 + 2.0f * (q.w * q.y - q.x * q.z)), sqrtf(1 - 2.0f * (q.w * q.y - q.x * q.z)));
+				const float z_angle = atan2f(2.0f * (q.w * q.z + q.x * q.y), 1.0f - 2.0f * (q.y * q.y + q.z * q.z));
+
+				Quaternion Q2{
+					-x,
+					FlexKit::RadToDegree(y_angle),
+					FlexKit::RadToDegree(z_angle) };
+
+				sceneNodeView.SetOrientationL(Q2);
 			}
 		});
 
@@ -422,7 +430,8 @@ void TransformEditorComponent::Inspect(ComponentViewPanelContext& panelCtx, Flex
 		[&](std::string& txt)
 		{
 			auto q = sceneNodeView.GetOrientationL();
-			txt = fmt::format("{}", q.y);
+			const float y_angle = FlexKit::fpi / -2.0f + 2.0f * atan2f(sqrtf(1.0f + 2.0f * (q.w * q.y - q.x * q.z)), sqrtf(1.0f - 2.0f * (q.w * q.y - q.x * q.z)));
+			txt = fmt::format("{}", FlexKit::RadToDegree(y_angle));
 		},
 		[&](const std::string& txt)
 		{
@@ -431,11 +440,14 @@ void TransformEditorComponent::Inspect(ComponentViewPanelContext& panelCtx, Flex
 			if (!*p)
 			{
 				auto q = sceneNodeView.GetOrientationL();
-				if (q.y != y)
-				{
-					q.y = y;
-					sceneNodeView.SetOrientationL(q);
-				}
+				const float x_angle = atan2f(2.0f * (q.w * q.x + q.y * q.z), 1.0f - 2.0f * (q.x * q.x + q.y * q.y));
+				const float z_angle = atan2f(2.0f * (q.w * q.z + q.x * q.y), 1.0f - 2.0f * (q.y * q.y + q.z * q.z));
+
+				sceneNodeView.SetOrientationL(
+				    Quaternion{
+						FlexKit::RadToDegree(x_angle),
+						y,
+						FlexKit::RadToDegree(z_angle) });
 			}
 		});
 
@@ -444,7 +456,8 @@ void TransformEditorComponent::Inspect(ComponentViewPanelContext& panelCtx, Flex
 		[&](std::string& txt)
 		{
 			auto q = sceneNodeView.GetOrientationL();
-			txt = fmt::format("{}", q.z);
+			const float z_angle = atan2f(2.0f * (q.w * q.z + q.x * q.y), 1.0f - 2.0f * (q.y * q.y + q.z * q.z));
+			txt = fmt::format("{}", (360.0f * z_angle / (2.0f * FlexKit::pi)));
 		},
 		[&](const std::string& txt)
 		{
@@ -453,35 +466,15 @@ void TransformEditorComponent::Inspect(ComponentViewPanelContext& panelCtx, Flex
 			if (!*p)
 			{
 				auto q = sceneNodeView.GetOrientationL();
+				const float x_angle = atan2f(2.0f * (q.w * q.x + q.y * q.z), 1.0f - 2.0f * (q.x * q.x + q.y * q.y));
+				const float y_angle = FlexKit::fpi / -2.0f + 2.0f * atan2f(sqrtf(1.0f + 2.0f * (q.w * q.y - q.x * q.z)), sqrtf(1.0f - 2.0f * (q.w * q.y - q.x * q.z)));
 
-				if (q.z != z)
-				{
-					q.z = z;
-					sceneNodeView.SetOrientationL(q);
-				}
-			}
-		});
-
-	panelCtx.AddInputBox(
-		"W",
-		[&](std::string& txt)
-		{
-			auto q = sceneNodeView.GetOrientationL();
-			txt = fmt::format("{}", q.w);
-		},
-		[&](const std::string& txt)
-		{
-			char* p;
-			const float w = strtof(txt.c_str(), &p);
-			if (!*p)
-			{
-				auto q = sceneNodeView.GetOrientationL();
-
-				if (q.w != w)
-				{
-					q.w = w;
-					sceneNodeView.SetOrientationL(q);
-				}
+				sceneNodeView.SetOrientationL(
+					Quaternion{
+						FlexKit::RadToDegree(x_angle),
+						FlexKit::RadToDegree(y_angle),
+						z,
+					});
 			}
 		});
 
@@ -860,7 +853,14 @@ FlexKit::ComponentViewBase* SceneBrushEditorComponent::Construct(FlexKit::GameOb
 	if (!gameObject.hasView(FlexKit::TransformComponentID))
 		gameObject.AddView<FlexKit::SceneNodeView>();
 
-	return &gameObject.AddView<FlexKit::BrushView>();
+	auto brush = &gameObject.AddView<FlexKit::BrushView>();
+	auto material = brush->GetMaterial();
+
+	if (material == FlexKit::InvalidHandle)
+		material = FlexKit::MaterialComponent::GetComponent().CreateMaterial();
+
+	gameObject.AddView<FlexKit::MaterialView>(material);
+	return brush;
 }
 
 
@@ -924,15 +924,6 @@ void TriggerEditorComponent::Inspect(ComponentViewPanelContext& panelCtx, FlexKi
 		[&triggers, list]
 		{
 		});
-
-
-	/*
-	textBox->connect(
-		list,
-		&QListWidget::itemChanged,
-		textBox,
-		[=] { textBox->update(); });
-	*/
 
 	panelCtx.Pop();
 }

@@ -7,6 +7,103 @@ namespace FlexKit
 {	/************************************************************************************************/
 
 
+	uint16_t MaterialComponentData::PropertyCount() const noexcept
+	{
+		return (uint16_t)propertyTable.size();
+	}
+
+	uint16_t MaterialComponentData::GetPropertyOffset(uint32_t idx) const noexcept
+	{
+		return propertyTable.Get<0>(idx);
+	}
+
+	size_t MaterialComponentData::GetPropertyByteSize(uint32_t idx) const noexcept
+	{
+		if (idx < propertyTable.size() - 1)
+			return GetPropertyOffset(idx + 1) - GetPropertyOffset(idx);
+		else if (idx == propertyTable.size() - 1)
+			return propertyBuffer.ByteSize() - GetPropertyOffset(idx);
+		else
+			return 0;
+	}
+
+	PropertyByteSizeOffset	MaterialComponentData::GetPropertyByteSizeAndOffset(uint32_t idx) const noexcept
+	{
+		if (idx < propertyTable.size() - 1)
+		{
+			auto offset		= GetPropertyOffset(idx);
+			auto byteSize	= (uint16_t)(GetPropertyOffset(idx + 1) - offset);
+
+			return {
+				.byteSize	= byteSize,
+			    .byteOffset = offset, 
+			};
+		}
+		else if (idx == propertyTable.size() - 1)
+		{
+			auto offset		= GetPropertyOffset(idx);
+			return {
+			    .byteSize	= (uint16_t)(propertyBuffer.ByteSize() - offset),
+				.byteOffset = offset
+			};
+		}
+		else
+			return {
+		        .byteSize = 0,
+			    .byteOffset = 0,
+		    };
+	}
+
+	uint32_t MaterialComponentData::GetPropertyID(uint32_t idx) const noexcept
+	{
+		return propertyTable.Get<1>(idx);
+	}
+
+	uint8_t MaterialComponentData::GetPropertyTypeIdx(uint32_t idx) const noexcept
+	{
+		return propertyTable.Get<2>(idx);
+	}
+
+	uint32_t MaterialComponentData::FindPropertyIdx(uint32_t ID) const noexcept
+	{
+		using PropertyID_itr = MaterialComponentData::PropertyID_itr;
+
+		auto propertyIDs = PropertyIDSpan();
+
+		PropertyID_citr prop = std::find_if(
+				propertyIDs.begin(), 
+				propertyIDs.end(),
+				[&](const auto& prop) -> bool
+				{
+					auto&& [propID] = prop;
+				    return propID == ID;
+				}); 
+	    
+		return prop != propertyIDs.end() ?
+			(uint32_t)(prop - propertyIDs.begin()) :
+			(uint32_t)0xffffffff;
+	}
+
+
+	void MaterialComponentData::InsertProperty(uint32_t propertyID, const void* _ptr, uint32_t byteSize, uint8_t typeID) noexcept
+	{
+		if (auto idx = FindPropertyIdx(propertyID); idx != 0xffffffff)
+		{
+			auto [size, offset] = GetPropertyByteSizeAndOffset(idx);
+			propertyBuffer.reserve_pow2(propertyBuffer.size() + byteSize);
+			memcpy(propertyBuffer.data() + offset, _ptr, size);
+		}
+		else
+		{
+			auto byteOffset = (uint16_t)propertyBuffer.size();
+			propertyBuffer.reserve_pow2(propertyBuffer.size() + byteSize);
+			propertyBuffer.resize(propertyBuffer.size() + byteSize);
+
+			propertyTable.push_back(byteOffset, propertyID, typeID);
+			memcpy(propertyBuffer.data() + byteOffset, _ptr, byteSize);
+		}
+	}
+
 	bool MaterialComponentData::HasTexture(uint32_t tag) const noexcept
 	{
 		return std::ranges::find(textureAssets, tag) != textureAssets.end();
@@ -15,8 +112,8 @@ namespace FlexKit
 
 	MaterialComponentData MaterialComponent::operator [](const MaterialHandle handle) const
 	{
-		if(handle == InvalidHandle)
-			return { 0, InvalidHandle, InvalidHandle, {}, {}, {}, {} };
+		if (handle == InvalidHandle)
+			return { 0, InvalidHandle, InvalidHandle,{},{},{},{} };
 
 		return entries[handles[handle]];
 	}
@@ -59,22 +156,21 @@ namespace FlexKit
 	{
 		std::scoped_lock lock{ m };
 
-		const auto handle		= handles.GetNewHandle();
-		const auto materialIdx	= (index_t)entries.emplace_back(
+		const auto handle = handles.GetNewHandle();
+		const auto materialIdx = (index_t)entries.emplace_back(
 			MaterialComponentData{
-				.refCount	= (uint32_t)0,
-				.handle		= handle,
-				.parent		= IN_parent,
-				.lastUsed	= size_t(-1),
-				.passes			{ allocator },
-				.textures		{ allocator },
-				.textureAssets	{ allocator },
-				.subMaterials	{ allocator }, 
-				.propertyOffsets{ allocator },
-				.propertyIDs	{ allocator },
-				.propertyBuffer { allocator } });
+				.refCount		{ (uint32_t)0	},
+				.handle			{ handle		},
+				.parent			{ IN_parent		},
+				.lastUsed		{ size_t(-1)	},
+				.passes			{ allocator		},
+				.textures		{ allocator		},
+				.textureAssets	{ allocator		},
+				.subMaterials	{ allocator		},
+				.propertyTable	{ allocator		},
+				.propertyBuffer	{ allocator		}});
 
-		if(IN_parent != InvalidHandle)
+		if (IN_parent != InvalidHandle)
 			AddRef(IN_parent);
 
 		handles[handle] = materialIdx;
@@ -88,7 +184,7 @@ namespace FlexKit
 
 	void MaterialComponent::AddRef(MaterialHandle material) noexcept
 	{
-		if(material != InvalidHandle)
+		if (material != InvalidHandle)
 			std::atomic_ref(entries[handles[material]].refCount).fetch_add(1, std::memory_order_acq_rel);
 	}
 
@@ -108,7 +204,7 @@ namespace FlexKit
 	MaterialTextureEntry* MaterialComponent::_AddTextureAsset(GUID_t textureAsset, ReadContext& readContext, const bool loadLowest)
 	{
 		const auto [MIPCount, DDSTextureWH, format] = GetDDSInfo(textureAsset, readContext);
-		const auto resourceStrID					= GetResourceStringID(textureAsset);
+		const auto resourceStrID = GetResourceStringID(textureAsset);
 
 		if (DDSTextureWH.Product() == 0)
 			return nullptr;
@@ -125,14 +221,14 @@ namespace FlexKit
 
 		textureManager->BindAsset(textureAsset, textureResource);
 
-		if(loadLowest)
+		if (loadLowest)
 			textureManager->LoadLowestLevel(textureResource, renderSystem.GetImmediateCopyQueue());
 
 		const auto idx = textures.push_back({ 1, textureResource, textureAsset });
 
 		return textures.begin() + idx;
 
-	    FK_ASSERT(0);
+		FK_ASSERT(0);
 		return 0;
 	}
 
@@ -173,7 +269,7 @@ namespace FlexKit
 			[&](auto element)
 			{
 				return	element.assetID != 0xfffffffffffffff &&
-						element.assetID == textureAsset;
+					element.assetID == textureAsset;
 			}
 		);
 	}
@@ -190,14 +286,14 @@ namespace FlexKit
 		const auto idx = handles[material];
 		std::atomic_ref refCount{ entries[idx].refCount };
 
-		if(refCount.load(std::memory_order_acquire) > 0)
+		if (refCount.load(std::memory_order_acquire) > 0)
 			refCount.fetch_sub(1, std::memory_order_acq_rel);
 
 		if (refCount.load(std::memory_order_acquire) == 0)
 		{
-			auto& material_ref	= entries[idx];
-			auto& textures		= material_ref.textures;
-			auto parent			= material_ref.parent;
+			auto& material_ref = entries[idx];
+			auto& textures = material_ref.textures;
+			auto parent = material_ref.parent;
 
 			FK_ASSERT(handles[material_ref.handle] == idx);
 
@@ -370,8 +466,8 @@ namespace FlexKit
 		else
 			std::atomic_ref(asset->refCount).fetch_add(1, std::memory_order_acq_rel);
 
-		auto& textures		= entries[handles[material]].textures;
-		auto& textureTags	= entries[handles[material]].textureAssets;
+		auto& textures = entries[handles[material]].textures;
+		auto& textureTags = entries[handles[material]].textureAssets;
 
 		textures.insert(textures.begin() + I, asset->texture);
 		textureTags.insert(textureTags.begin() + I, 0xffffffff);
@@ -390,8 +486,8 @@ namespace FlexKit
 
 		std::atomic_ref(asset->refCount).fetch_add(1, std::memory_order_acq_rel);
 
-		auto& textures		= entries[handles[material]].textures;
-		auto& textureTags	= entries[handles[material]].textureAssets;
+		auto& textures = entries[handles[material]].textures;
+		auto& textureTags = entries[handles[material]].textureAssets;
 
 		textures.insert(textures.begin() + I, asset->texture);
 		textureTags.insert(textureTags.begin() + I, 0xffffffff);
@@ -438,8 +534,8 @@ namespace FlexKit
 
 	bool MaterialComponent::MaterialView::Shared() const
 	{
-		const auto& material		= GetComponent()[handle];
-		auto& refCount_ref			= const_cast<uint32_t&>(material.refCount);
+		const auto& material = GetComponent()[handle];
+		auto& refCount_ref = const_cast<uint32_t&>(material.refCount);
 		return std::atomic_ref(refCount_ref).load(std::memory_order_acquire) > 1;
 	}
 
@@ -464,6 +560,122 @@ namespace FlexKit
 
 	/************************************************************************************************/
 
+
+	uint32_t MaterialComponent::MaterialView::GetPropertyCount() const noexcept
+	{
+		const auto& material = GetComponent()[handle];
+		return material.PropertyCount();
+	}
+	
+
+	/************************************************************************************************/
+
+
+	std::optional<MaterialProperty> MaterialComponent::MaterialView::GetPropertyByIndex(const uint32_t idx) const noexcept
+	{
+		const auto& material = GetComponent()[handle];
+		const auto propCount = material.PropertyCount();
+		if (idx >= propCount)
+			return {};
+
+		const auto [size, offset] = material.GetPropertyByteSizeAndOffset(idx);
+		auto typeIdx = material.GetPropertyTypeIdx(idx);
+		auto id = material.GetPropertyID(idx);
+
+		switch (typeIdx)
+		{
+		case 0:
+		    {
+			    auto* v = reinterpret_cast<const float*>(material.propertyBuffer.data() + offset);
+				
+				return MaterialProperty(id, *v);
+		    }	
+		case 1:
+		    {
+			    auto* v = reinterpret_cast<const float2*>(material.propertyBuffer.data() + offset);
+
+			    return MaterialProperty(id, *v);
+		    }
+		case 2:
+			{
+				auto* v = reinterpret_cast<const float3*>(material.propertyBuffer.data() + offset);
+
+				return MaterialProperty(id, *v);
+			}
+		case 3:
+		{
+			auto* v = reinterpret_cast<const float4*>(material.propertyBuffer.data() + offset);
+
+			return MaterialProperty(id, *v);
+		}
+		case 4:
+		{
+			auto* v = reinterpret_cast<const float4*>(material.propertyBuffer.data() + offset);
+
+			return MaterialProperty(id, *v);
+		}
+		case 5:
+		{
+			auto* v = reinterpret_cast<const uint*>(material.propertyBuffer.data() + offset);
+
+			return MaterialProperty(id, *v);
+		}
+		case 6:
+		{
+			auto* v = reinterpret_cast<const uint2*>(material.propertyBuffer.data() + offset);
+
+			return MaterialProperty(id, *v);
+		}
+		case 7:
+		{
+			auto* v = reinterpret_cast<const uint3*>(material.propertyBuffer.data() + offset);
+
+			return MaterialProperty(id, *v);
+		}
+		case 8:
+		{
+			auto* v = reinterpret_cast<const uint4*>(material.propertyBuffer.data() + offset);
+
+			return MaterialProperty(id, *v);
+		}
+		case 9:
+		{
+			auto* v = reinterpret_cast<const RGB*>(material.propertyBuffer.data() + offset);
+
+			return MaterialProperty(id, *v);
+		}
+		case 10:
+		{
+			auto* v = reinterpret_cast<const RGBA*>(material.propertyBuffer.data() + offset);
+
+			return MaterialProperty(id, *v);
+		}
+		case 11:
+		{
+			auto* v = reinterpret_cast<const ResourceHandle*>(material.propertyBuffer.data() + offset);
+
+			return MaterialProperty(id, *v);
+		}
+		case 12:
+		{
+			auto* v = reinterpret_cast<const DescriptorRange*>(material.propertyBuffer.data() + offset);
+
+			return MaterialProperty(id, *v);
+		}
+		case 13:
+		{
+			auto* v = reinterpret_cast<const DevicePointer*>(material.propertyBuffer.data() + offset);
+
+			return MaterialProperty(id, *v);
+		}
+		default:
+			return {};
+		}
+
+		return {};
+	}
+
+	/************************************************************************************************/
 
 	void MaterialComponent::MaterialView::PushTexture(GUID_t textureAsset, bool LoadLowest)
 	{
@@ -686,8 +898,8 @@ namespace FlexKit
 			Add2Pass(newMaterial, PassHandle{ GetCRCGUID(VXGI_STATIC) });
 			Add2Pass(newMaterial, PassHandle{ GetCRCGUID(SHADOWMAPPASS) });
 
-			SetProperty(newMaterial, GetCRCGUID(PBR_ALBEDO),	float4(0.5f, 0.5f, 0.5f, 0.3f));
-			SetProperty(newMaterial, GetCRCGUID(PBR_SPECULAR),	float4(0.9f, 0.9f, 0.9f, 0.0f));
+			SetProperty(newMaterial, GetCRCGUID(PBR_ALBEDO),	DefaultAlbedo);
+			SetProperty(newMaterial, GetCRCGUID(PBR_SPECULAR),	DefaultSpecular);
 
 			return newMaterial;
 		}();
@@ -699,109 +911,113 @@ namespace FlexKit
 
 		const char* cursor = (char*)(buffer + sizeof(materialBlob));
 
-		auto LoadMaterial = [&](MaterialHandle handle)
-		{
-			SubMaterialHeader header;
-			memcpy(&header, cursor, sizeof(header));
-			cursor += sizeof(header);
+		auto LoadMaterial = 
+		    [&](MaterialHandle handle)
+		    {
+			    if (cursor >= ((char*)buffer + materialBlob.header.blockSize))
+				    return;
 
-			// Load Properties
-			const size_t propertyCount = header.propertyCount;
-			for (size_t itr = 0; itr < propertyCount; itr++)
-			{
-				uint8_t		typeID;
-				uint32_t	propertyID;
-				memcpy(&typeID,		cursor + 0, 1);
-				memcpy(&propertyID, cursor + 1, 4);
+			    SubMaterialHeader header;
+			    memcpy(&header, cursor, sizeof(header));
+			    cursor += sizeof(header);
 
-				cursor += 5;
+			    // Load Properties
+			    const size_t propertyCount = header.propertyCount;
+			    for (size_t itr = 0; itr < propertyCount; itr++)
+			    {
+				    uint8_t		typeID;
+				    uint32_t	propertyID;
+				    memcpy(&typeID,		cursor + 0, 1);
+				    memcpy(&propertyID, cursor + 1, 4);
 
-				switch (typeID)
-				{
-				case MaterialPropertyBlobValueType::FLOAT:
-				{
-					float x;
-					memcpy(&x, cursor, 4);
-					cursor += 4;
+				    cursor += 5;
 
-					SetProperty(handle, propertyID, x);
-				}	break;
-				case MaterialPropertyBlobValueType::FLOAT2:
-				{
-					float2 xy;
-					memcpy(&xy, cursor, 8);
-					SetProperty(handle, propertyID, xy);
+				    switch (typeID)
+				    {
+				    case MaterialPropertyBlobValueType::FLOAT:
+				    {
+					    float x;
+					    memcpy(&x, cursor, 4);
+					    cursor += 4;
 
-					cursor += 8;
-				}	break;
-				case MaterialPropertyBlobValueType::FLOAT3:
-				{
-					float3 xyz;
-					memcpy(&xyz, cursor, 12);
-					SetProperty(handle, propertyID, xyz);
+					    SetProperty(handle, propertyID, x);
+				    }	break;
+				    case MaterialPropertyBlobValueType::FLOAT2:
+				    {
+					    float2 xy;
+					    memcpy(&xy, cursor, 8);
+					    SetProperty(handle, propertyID, xy);
 
-					cursor += 12;
-				}	break;
-				case MaterialPropertyBlobValueType::FLOAT4:
-				{
-					float4 xyzw;
-					memcpy(&xyzw, cursor, 16);
-					SetProperty(handle, propertyID, xyzw);
+					    cursor += 8;
+				    }	break;
+				    case MaterialPropertyBlobValueType::FLOAT3:
+				    {
+					    float3 xyz;
+					    memcpy(&xyz, cursor, 12);
+					    SetProperty(handle, propertyID, xyz);
 
-					cursor += 16;
-				}	break;
-				case MaterialPropertyBlobValueType::UINT:
-				{
-					uint32_t x;
-					memcpy(&x, cursor, 4);
-					SetProperty(handle, propertyID, x);
+					    cursor += 12;
+				    }	break;
+				    case MaterialPropertyBlobValueType::FLOAT4:
+				    {
+					    float4 xyzw;
+					    memcpy(&xyzw, cursor, 16);
+					    SetProperty(handle, propertyID, xyzw);
 
-					cursor += 4;
-				}	break;
-				case MaterialPropertyBlobValueType::UINT2:
-				{
-					uint2 xy;
-					memcpy(&xy, cursor, 8);
-					SetProperty(handle, propertyID, xy);
+					    cursor += 16;
+				    }	break;
+				    case MaterialPropertyBlobValueType::UINT:
+				    {
+					    uint32_t x;
+					    memcpy(&x, cursor, 4);
+					    SetProperty(handle, propertyID, x);
 
-					cursor += 8;
-				}	break;
-				case MaterialPropertyBlobValueType::UINT3:
-				{
-					uint3 xyz;
-					memcpy(&xyz, cursor, 12);
-					SetProperty(handle, propertyID, xyz);
+					    cursor += 4;
+				    }	break;
+				    case MaterialPropertyBlobValueType::UINT2:
+				    {
+					    uint2 xy;
+					    memcpy(&xy, cursor, 8);
+					    SetProperty(handle, propertyID, xy);
 
-					cursor += 12;
-				}	break;
-				case MaterialPropertyBlobValueType::UINT4:
-				{
-					uint4 xyzw;
-					memcpy(&xyzw, cursor, 16);
-					SetProperty(handle, propertyID, xyzw);
+					    cursor += 8;
+				    }	break;
+				    case MaterialPropertyBlobValueType::UINT3:
+				    {
+					    uint3 xyz;
+					    memcpy(&xyz, cursor, 12);
+					    SetProperty(handle, propertyID, xyz);
 
-					cursor += 16;
-				}	break;
-				}
-			}
+					    cursor += 12;
+				    }	break;
+				    case MaterialPropertyBlobValueType::UINT4:
+				    {
+					    uint4 xyzw;
+					    memcpy(&xyzw, cursor, 16);
+					    SetProperty(handle, propertyID, xyzw);
 
-			// Load Textures
-			const size_t textureCount = header.textureCount;
-			for (size_t itr = 0; itr < textureCount; itr++)
-			{
-				struct {
-					uint64_t asset;
-					uint32_t tag;
-				} texture;
-				memcpy(&texture, cursor, sizeof(texture));
+					    cursor += 16;
+				    }	break;
+				    }
+			    }
 
-				cursor += sizeof(texture);
+			    // Load Textures
+			    const size_t textureCount = header.textureCount;
+			    for (size_t itr = 0; itr < textureCount; itr++)
+			    {
+				    struct {
+					    uint64_t asset;
+					    uint32_t tag;
+				    } texture;
+				    memcpy(&texture, cursor, sizeof(texture));
 
-				PushTexture(handle, texture.asset, rdCtx, true);
-			}
+				    cursor += sizeof(texture);
 
-			UpdateTextureDescriptors(handle);
-		};
+				    PushTexture(handle, texture.asset, rdCtx, true);
+			    }
+
+			    UpdateTextureDescriptors(handle);
+		    };
 
 		if (materialCount > 1)
 		{
@@ -813,7 +1029,7 @@ namespace FlexKit
 				LoadMaterial(material);
 			}
 		}
-		else
+		else if (materialCount)
 			LoadMaterial(newMaterial);
 
 		gameObject.AddView<MaterialView>(newMaterial);

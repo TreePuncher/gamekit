@@ -7,6 +7,7 @@
 #include "ResourceHandles.hpp"
 #include "RuntimeComponentIDs.hpp"
 #include "TextureManager.hpp"
+#include "MultiField.hpp"
 
 
 namespace FlexKit
@@ -28,7 +29,7 @@ namespace FlexKit
 			ID		{ IN_ID },
 			value	{ IN_value } {}
 
-		using ValueVarient = std::variant<float, float2, float3, float4, uint, uint2, uint3, uint4, ResourceHandle, DescriptorRange, DevicePointer>;
+		using ValueVarient = std::variant<float, float2, float3, float4, uint, uint2, uint3, uint4, RGB, RGBA, ResourceHandle, DescriptorRange, DevicePointer>;
 
 		uint32_t		ID = -1;
 		ValueVarient	value;
@@ -48,6 +49,12 @@ namespace FlexKit
 		PropertyChanged = 0x01,
 	};
 
+	struct PropertyByteSizeOffset
+	{
+		uint16_t byteSize;
+		uint16_t byteOffset;
+	};
+
 	struct MaterialComponentData
 	{
 		uint32_t								refCount;
@@ -62,9 +69,33 @@ namespace FlexKit
 		Vector<GUID_t, 0, uint8_t>				textureAssets;
 		Vector<MaterialHandle, 0, uint8_t>		subMaterials;
 		
-		Vector<uint16_t, 0, uint8_t>			propertyOffsets;
-		Vector<uint32_t, 0, uint8_t>			propertyIDs;
-		Vector<std::byte, 0, uint16_t>			propertyBuffer;
+		using PropertyTable_t = MultiField<uint16_t, uint32_t, uint8_t>;
+		PropertyTable_t					propertyTable;
+		Vector<std::byte, 0, uint16_t>	propertyBuffer;
+
+		uint16_t				PropertyCount					() const noexcept;
+		uint16_t				GetPropertyOffset				(uint32_t idx) const noexcept;
+		size_t					GetPropertyByteSize				(uint32_t idx) const noexcept;
+		PropertyByteSizeOffset	GetPropertyByteSizeAndOffset	(uint32_t idx) const noexcept;
+		uint32_t				GetPropertyID					(uint32_t idx) const noexcept;
+		uint8_t					GetPropertyTypeIdx				(uint32_t idx) const noexcept;
+		uint32_t				FindPropertyIdx					(uint32_t propertyID) const noexcept;
+		void					InsertProperty					(uint32_t propertyID, const void* _ptr, uint32_t byteSize, uint8_t typeID) noexcept;
+
+		enum PropertyTableIDs : uint8_t
+		{
+		    Offset, 
+			ID, 
+			typeID
+		};
+
+		using PropertyID_itr	= decltype(propertyTable.Slice<PropertyTableIDs::ID>().begin());
+		using PropertyID_citr	= decltype(std::declval<const PropertyTable_t>().Slice<PropertyTableIDs::ID>().begin());
+
+		auto PropertyIDSpan() const noexcept
+		{
+			return propertyTable.Slice<PropertyTableIDs::ID>();
+		}
 
 		bool HasTexture(uint32_t tag) const noexcept;
 	};
@@ -79,31 +110,26 @@ namespace FlexKit
 
 
 	template<MaterialValue TY>
-	std::optional<TY> GetProperty(const MaterialComponentData& material, const uint32_t ID)
+	std::optional<TY> GetProperty(const MaterialComponentData& material, const uint32_t ID) requires 
+        requires(TY t)
+	    {
+		    MaterialProperty::ValueVarient{ t }; // require the input type to be in the set of valid property types
+	    }
 	{
-		const auto& propertyIDs = material.propertyIDs;
-		const auto& offsets		= material.propertyOffsets;
-		const auto& buffer		= material.propertyBuffer;
-
-		if (const uint32_t* prop =
-			std::find_if(
-				propertyIDs.begin(), propertyIDs.end(),
-				[&](const uint32_t& prop) { return prop == ID; }); prop != propertyIDs.end())
+		if (const auto idx = material.FindPropertyIdx(ID); idx != 0xffffffff)
 		{
-			const auto idx = std::distance(propertyIDs.begin(), prop);
-			const size_t byteOffset = offsets[idx];
-			const size_t byteSize = (((idx + 1) == offsets.size()) ? buffer.size() : offsets[idx + 1]) - byteOffset;
+			const auto& buffer			= material.propertyBuffer;
+			const auto [size, offset]	= material.GetPropertyByteSizeAndOffset(idx);
 
-			if (byteSize != sizeof(TY))
+			if (size != sizeof(TY))
 				return {};
 
 			TY out;
-			memcpy(&out, buffer.data() + byteOffset, byteSize);
+			memcpy(&out, buffer.data() + offset, size);
 
 			return { out };
 		}
-		else
-			return {};
+		return {};
 	}
 
 	/************************************************************************************************/
@@ -160,6 +186,9 @@ namespace FlexKit
 
 			template<MaterialValue TY>
 			std::optional<TY> GetProperty(const uint32_t ID) const { return GetComponent().GetProperty<TY>(handle, ID); }
+
+			uint32_t GetPropertyCount() const noexcept;
+			std::optional<MaterialProperty> GetPropertyByIndex(const uint32_t ID) const noexcept;
 
 
 			void						PushTexture(GUID_t textureAsset, bool LoadLowest = false);
@@ -220,28 +249,16 @@ namespace FlexKit
 			}
 
 			auto& material		= entries[handles[materialHndl]];
-			auto& propertyIDs	= material.propertyIDs;
-			auto& offsets		= material.propertyOffsets;
 			auto& buffer		= material.propertyBuffer;
-			
-		    if (uint32_t* prop =
-				std::find_if(
-					propertyIDs.begin(), propertyIDs.end(),
-					[&](uint32_t& prop) { return prop == ID; }); prop != propertyIDs.end())
+			constexpr MaterialProperty::ValueVarient v{ std::decay_t<TY>{} };
+
+		    if (const auto idx = material.FindPropertyIdx(ID); idx != 0xffffffff)
 			{
-				auto idx				= std::distance(propertyIDs.begin(), prop);
-				const size_t byteOffset	= offsets[idx];
-				const size_t byteSize	= (((idx + 1) < offsets.size()) ? offsets[idx + 1] : buffer.size()) - byteOffset;
-				memcpy(buffer.data() + byteOffset, &value, byteSize);
+				const auto [size, offset] = material.GetPropertyByteSizeAndOffset(idx);
+				memcpy(buffer.data() + offset, &value, size);
 			}
 			else
-			{
-				const size_t byteOffset = buffer.size();
-				propertyIDs.emplace_back(ID);
-				offsets.push_back(byteOffset);
-				buffer.resize(buffer.size() + sizeof(value));
-				memcpy(buffer.data() + byteOffset, &value, sizeof(value));
-			}
+				material.InsertProperty(ID, &value, sizeof(value), v.index());
 
 			material.lastChanged = IRenderSystem::GetInstance().GetCurrentCounter();
 		}
@@ -251,14 +268,32 @@ namespace FlexKit
 		std::optional<TY> GetProperty(MaterialHandle handle, const uint32_t ID) const
 		{
 			const auto& material = entries[handles[handle]];
-			return FlexKit::GetProperty<TY>(material, ID);
+			return FlexKit::GetProperty<TY>(material, ID).or_else(
+				[&]() ->std::optional<TY>
+				{
+					if (material.parent != InvalidHandle)
+						return GetProperty<TY>(material.parent, ID);
+					else
+						return {};
+				});
 		}
 
 
 		template<MaterialValue TY>
 		TY GetPropertyOr(MaterialHandle handle, const uint32_t ID, const TY& orValue) const
 		{
-			return GetProperty<TY>(handle, ID).value_or(orValue);
+			const auto& material = entries[handles[handle]];
+
+			return GetProperty<TY>(handle, ID).or_else(
+			    [&]() -> std::optional<TY>
+			    {
+					if (material.parent != InvalidHandle)
+					{
+						return GetPropertyOr<TY>(material.parent, ID, orValue);
+					}
+					else
+						return orValue;
+			    }).value();
 		}
 
 		bool HasTexture(MaterialHandle, const uint32_t id) const;
@@ -327,6 +362,10 @@ namespace FlexKit
 		bool					Available(const GameObject& gameObject) { return gameObject.hasView(MaterialComponentID); }
 		MaterialView&			GetValue(GameObject& gameObject) { return GetView<MaterialView>(gameObject); }
 	};
+
+
+	inline constexpr RGBA DefaultAlbedo		{ (uint8_t)(0xff * 0.7f), (uint8_t)(0xff * 0.7f), (uint8_t)(0xff * 0.7f), (uint8_t)(0xff * 0.3f) };
+	inline constexpr RGBA DefaultSpecular	{ 0xff, 0xff, 0xff, 0xff };
 
 }	/************************************************************************************************/
 
